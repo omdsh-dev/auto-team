@@ -88,32 +88,5 @@
       "error",
       60
     ], // Style
-  },
-  "overrides": [
-    {
-      "files": ["src/runtime.ts"],
-      "rules": {
-        "eslint/max-lines-per-function": "off",
-        "import/max-dependencies": "off"
-      }
-    },
-    {
-      "files": ["tests/**/*.ts"],
-      "rules": {
-        "eslint/max-lines": "off",
-        "eslint/max-lines-per-function": "off",
-        "eslint/require-await": "off",
-        "typescript/no-unsafe-assignment": "off",
-        "typescript/no-unsafe-type-assertion": "off",
-        "typescript/require-await": "off",
-        "typescript/promise-function-async": "off",
-        "unicorn/no-useless-promise-resolve-reject": "off",
-        "unicorn/no-useless-undefined": "off",
-        "vitest/max-expects": "off",
-        "vitest/prefer-called-once": "off",
-        "vitest/prefer-expect-assertions": "off",
-        "vitest/prefer-strict-boolean-matchers": "off"
-      }
-    }
-  ]
+  }
 }
