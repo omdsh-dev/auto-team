@@ -44,7 +44,7 @@ auto-team 的多轮连续执行完全复用 goal 的机制，不另写一套循�
 
 用户可以在任务中执行 `/auto-team-reset`。它默认静默清空当前分数；如果在命令后附带文字，就把这段文字作为用户消息发给 Lead。原来的 goal 和汇报 Agent 保留。这个入口只由用户触发，模型不能调用。
 
-## DSH 0.2.2-rc.3 适配
+## DSH 0.2.2 的子代理与投影
 
 团队运行时改为官方 `subagents` 服务，不再依赖实验性的 Agent Teams 包和任务板。通过根 Agent 和成员名字识别 Lead、汇报 Agent 和执行 Agent；子 Agent 的守卫等 `subagent/start` 发布运行时归属后再安装。
 

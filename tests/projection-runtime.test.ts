@@ -76,7 +76,7 @@ function detachedSession(label: string): Session {
   return Session.create(SessionId(`auto-team-projection-${label}`))
 }
 
-describe('auto-team projection on the rc.3 runtime', () => {
+describe('auto-team projection on the installed DSH runtime', () => {
   it('awaits a typed handle and replays a score committed before registration', async () => {
     const session = detachedSession('late-registration')
     appendPluginRecord(session, 'plugin:auto-team/score', FIRST_SCORE)

@@ -4,7 +4,7 @@
 
 `@oh-my-dsh/auto-team` 是一个只跑在宿主侧的 DeepSeek Harness 插件，Cordis id 为 `auto-team`。它给长任务一个带评分的起点和团队式的执行方式，同时把具体分数留在模型上下文之外。
 
-插件负责首轮判断、goal 桥接，以及 Lead 和执行 Agent 的策略闸门。委派、消息和 worktree 工具由宿主 profile 提供。目标版本是 DSH 0.2.2-rc.3，需要 Node.js 24.9 或更高版本。
+插件负责首轮判断、goal 桥接，以及 Lead 和执行 Agent 的策略闸门。委派、消息和 worktree 工具由宿主 profile 提供。目标版本是 DSH 0.2.2-rc.5，需要 Node.js 24.9 或更高版本。
 
 ## 任务怎么跑
 
@@ -41,7 +41,7 @@ profile 需要组合这些宿主服务：
 
 Cordis 会等待 `sessionProjections` 到位才激活插件。插件先等待投影注册完成，再恢复分数、开放评分工具和停止守卫。其他宿主服务缺失时会打一条警告并等待；服务到位后，`internal/service` 监听器会重试安装。`commands` 服务是可选的：没有它，打分工具照常工作，但不会注册 `/auto-team-reset`。
 
-DSH 0.2.2-rc.3 用 `subagents` 取代实验性的 Agent Teams 服务：插件用 `rootOf`/`namesOf` 识别成员，用 `listDescendants` 查找汇报 Agent，用 `startActivation` 创建。执行 Agent 的守卫在运行时归属已发布的 `subagent/start` 安装，不在更早的 `agent/created` 中读取成员身份。旧 Agent Teams 任务板工具不再是前置依赖。
+插件使用宿主的 `subagents` 服务，不再依赖实验性的 Agent Teams：用 `rootOf`/`namesOf` 识别成员，用 `listDescendants` 查找汇报 Agent，用 `startActivation` 创建。执行 Agent 的守卫在运行时归属已发布的 `subagent/start` 安装，不在更早的 `agent/created` 中读取成员身份。旧 Agent Teams 任务板工具不再是前置依赖。
 
 ## 安装
 
@@ -116,7 +116,7 @@ profile 提供宿主 `commands` 服务时，插件注册 `auto-team-reset`：
 - Lead 的闸门是工具名策略，不是沙箱。`pwsh`、`run_code` 和直接的文件系统操作可以绕过。策略文本会明确要求 Lead 不要拿它们绕路。
 - 执行 Agent 的闸门会检查 `create_worktree` 是否成功；宿主返回 worktree 路径时，还会要求每次 `write`/`edit` 的 `file_path` 是该路径内的绝对路径。宿主结果没有路径时，只检查成功。
 - 汇报 Agent 使用配置的本地、可续接 provider 创建。首次 activation 采用 `delivery: 'caller'`：用户直接在它自己的子会话里阅读和继续对话，不需要 Lead 转述。DSH 不会跨冷恢复持久化这项结果投递策略；冷恢复后的一轮可能同时通知父 Agent。创建失败时，分数仍保持冻结，后续调用会重试创建。
-- 仓库里还没有跑过真实 DSH profile 的组合测试。`tests/runtime.test.ts` 用真实 Cordis Context、真实 detached Session 和假的宿主服务，覆盖安装路径、打分工具、首轮停止闸门、Lead 闸门和执行 Agent 闸门。
+- 已在隔离的 DSH 0.2.2-rc.5 `headless` profile 安装打包产物，不调用模型，验证了插件激活、评分仅在宿主侧可见、评分后工具注销和静默 reset。此次实测未覆盖汇报 Agent 的对话或执行 Agent 的 worktree。
 
 ## 开发
 
@@ -128,7 +128,7 @@ pnpm run build
 pnpm pack --dry-run --json
 ```
 
-测试覆盖评分策略、配置、goal 与汇报 Agent 编排、持久化分数投影与重设、重设命令、运行时安装路径，以及 Loader 导出形状。另用 DSH 0.2.2-rc.3 的真实投影注册表验证异步句柄、宿主侧可见性、重放和 fiber 清理。
+测试覆盖评分策略、配置、goal 与汇报 Agent 编排、持久化分数投影与重设、重设命令、运行时安装路径，以及 Loader 导出形状。另用 DSH 0.2.2-rc.5 的真实投影注册表验证异步句柄、宿主侧可见性、重放和 fiber 清理。
 
 行为说明和流程图见[设计文档](docs/auto-team-design.md)，包规则见[插件契约](docs/dsh-plugin-contracts.md)。
 

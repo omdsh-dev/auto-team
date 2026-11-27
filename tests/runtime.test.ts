@@ -612,7 +612,7 @@ describe('auto-team runtime scoring and guards', () => {
   })
 })
 
-describe('auto-team rc3 lifecycle and reporter', () => {
+describe('auto-team lifecycle and reporter', () => {
   it('awaits projection registration before exposing policy or score tools', async () => {
     const lead = createFakeAgent('await-projection')
     const ready = Promise.withResolvers<undefined>()

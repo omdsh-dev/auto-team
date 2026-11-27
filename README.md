@@ -4,7 +4,7 @@ English | [中文](README.zh.md)
 
 `@oh-my-dsh/auto-team` is a host-only DeepSeek Harness plugin (Cordis id `auto-team`). It gives long tasks a scored start and a team-shaped run, and it keeps the numeric score out of the model's context.
 
-The plugin adds the first-round decision, the goal bridge, and the Lead and worker policy gates. Delegation, messaging, and worktree tools come from the host profile. It targets DSH 0.2.2-rc.3 and Node.js 24.9 or later.
+The plugin adds the first-round decision, the goal bridge, and the Lead and worker policy gates. Delegation, messaging, and worktree tools come from the host profile. It targets DSH 0.2.2-rc.5 and Node.js 24.9 or later.
 
 ## How a task runs
 
@@ -41,7 +41,7 @@ The profile must compose these host services:
 
 Cordis waits for `sessionProjections` before activation. The plugin awaits its projection registration before restoring scores or exposing the scoring tool and stop guard. If the other host services are absent, it logs a warning and waits; an `internal/service` listener retries installation when they arrive. The `commands` service is optional: without it the score tool still works and `/auto-team-reset` is not registered.
 
-DSH 0.2.2-rc.3 replaces the experimental Agent Teams service with `subagents`: the plugin uses `rootOf`/`namesOf` for membership, `listDescendants` for reporter discovery, and `startActivation` for creation. Child guards install at `subagent/start`, after runtime ownership is published, rather than during the earlier `agent/created` notification. The old Agent Teams task-board tools are no longer a prerequisite.
+The plugin uses the host’s `subagents` service instead of experimental Agent Teams: `rootOf`/`namesOf` for membership, `listDescendants` for reporter discovery, and `startActivation` for creation. Child guards install at `subagent/start`, after runtime ownership is published, rather than during the earlier `agent/created` notification. The old Agent Teams task-board tools are no longer a prerequisite.
 
 ## Install
 
@@ -116,7 +116,7 @@ When the profile provides the host `commands` service, the plugin registers `aut
 - The Lead gate is a tool-name policy, not a sandbox. `pwsh`, `run_code`, and direct filesystem effects can bypass it. The policy tells the Lead not to use them as a workaround.
 - The worker gate checks that a `create_worktree` call succeeded and, when the host returns the worktree path, that each `write` or `edit` uses an absolute `file_path` inside it. If the host result has no path, the gate falls back to checking only that the call succeeded.
 - The reporter is spawned with the configured local, continuable provider. Its initial activation uses `delivery: 'caller'`: read and continue its replies in its own subagent conversation, without asking the Lead to relay them. DSH does not persist that result-delivery policy across cold resumes; a resumed activation may also notify its parent. If spawning fails, the score stays frozen and a later call retries the reporter.
-- A real DSH profile composition test has not been run in this repository. `tests/runtime.test.ts` mounts a real Cordis context and a real detached Session with fake host services, and covers the install path, the scoring tool, the stop guard, the Lead gate, and the worker gate.
+- An isolated DSH 0.2.2-rc.5 `headless` profile smoke test installed the packed plugin and verified activation, host-only scoring, one-shot tool removal, and silent reset without calling a model. It did not exercise reporter conversations or worker worktrees in a live profile.
 
 ## Development
 
@@ -128,7 +128,7 @@ pnpm run build
 pnpm pack --dry-run --json
 ```
 
-The tests cover the scoring policy, configuration, goal and reporter orchestration, the durable score projection and reset, the reset command, the runtime install path, and the Loader export shape. A real DSH 0.2.2-rc.3 projection-registry test also checks awaited handles, host-only visibility, replay, and fiber disposal.
+The tests cover the scoring policy, configuration, goal and reporter orchestration, the durable score projection and reset, the reset command, the runtime install path, and the Loader export shape. A real DSH 0.2.2-rc.5 projection-registry test also checks awaited handles, host-only visibility, replay, and fiber disposal.
 
 Read [the design note](docs/auto-team-design.md) for the behavior and the flow chart, and [the plugin contracts](docs/dsh-plugin-contracts.md) for the package rules.
 
