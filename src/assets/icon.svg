@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-labelledby="title desc">
+  <title id="title">Auto Team</title>
+  <desc id="desc">A single Git branch splits into two worktrees.</desc>
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#1D3B56"/>
+      <stop offset="1" stop-color="#112437"/>
+    </linearGradient>
+  </defs>
+  <rect x="1" y="1" width="62" height="62" rx="15" fill="url(#tile)"/>
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="none" stroke="#78B4D4" stroke-opacity=".35"/>
+  <path d="M32 43V34C32 27 20 28 20 22M32 34C32 27 44 28 44 22"
+        fill="none" stroke="#85C7DE" stroke-width="3.5" stroke-linecap="round"/>
+  <circle cx="20" cy="19" r="6" fill="#A6F2D6"/>
+  <circle cx="44" cy="19" r="6" fill="#8CDBFF"/>
+  <circle cx="32" cy="46" r="6.5" fill="#EDF9FF"/>
+</svg>

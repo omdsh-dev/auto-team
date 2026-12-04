@@ -13,7 +13,7 @@
 
 ## 验证顺序
 
-1. **静态与制品。** [现行 CI](../../../.github/workflows/check.yml#L33-L50) 定义了 `pnpm install --frozen-lockfile`、`pnpm run fmt:check`、`pnpm run lint`、`pnpm run build`、`pnpm test`；[现行打包工作流](../../../.github/workflows/test-build.yml#L62-L71) 定义了构建后 `pnpm pack --pack-destination <临时目录>`。这些是实现后运行的入口，本次未执行；用 pack 文件清单检查清单承诺、中文/英文描述和图标。测试代码比率按[入口中的预算](README.md#验证政策)复核。
+1. **静态与制品。** [现行 CI](../../../.github/workflows/check.yml#L33-L50) 定义了 `pnpm install --frozen-lockfile`、`pnpm run fmt:check`、`pnpm run lint`、`pnpm run build`、`pnpm test`；[现行打包工作流](../../../.github/workflows/test-build.yml#L62-L71) 定义了构建后 `pnpm pack --pack-destination <临时目录>`。实际命令结果和制品见[交付记录](verification.md)；用 pack 文件清单检查清单承诺、中文/英文描述和图标。测试代码比率按[入口中的预算](README.md#验证政策)复核。
 2. **宿主预检。** 从 W1 记录得到目标二进制、CLI/help、精确版本与隔离 profile 创建方式；现行仓库的 CI 不能证明任一官方版本的真实组合。保存原生 team/goal/官方 Git 及本插件的有效行、注册清理的证据。在所有声称支持的版本/平台上分别运行主路径；不要用不同发行版的 API 混测。
 3. **真实主路径。** 先在空队伍布置简单 goal，Lead 能获得执行分工；让两个执行 Agent 以不同工作区做修改，可重现彼此文件没有串入。之后由 Lead 验证并按用户权限手工协调集成，用户通过原生交互看到过程，goal 仍由原生流程推进。当以下用例不能安全自动化，用隔离测试场景逐个复现并记录结果：前提不满足或变化、恢复、工具拒绝、工作区不可用、未经许可的 Git 变更、卸载与重载。
 4. **不存在暗降级。** 只加载官方模块、后停用 Auto Team，对比原生工作流，不存在插件私有状态必须迁移。当声明的原生能力或旧版兼容做不到，记录实际缺失，按[版本决策](design/architecture.md)处理；不把“能安装”或“发出分工提示”标为完整完成。

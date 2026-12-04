@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Auto Team",
+    "description": "开启原生 Agent Teams 并布置生效的 goal 后，辅助协调本地 Git 工作树中的并行执行。"
+  }
+}

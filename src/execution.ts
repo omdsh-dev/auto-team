@@ -1,0 +1,219 @@
+import type { Context } from '@deepseek-ai/cordis'
+import type { Agent } from '@deepseek-ai/dsh-agent'
+import type { TeamService } from '@deepseek-ai/dsh-agent-team'
+import type { WorktreeCreation } from '@deepseek-ai/dsh-experimental-worktree'
+import type { GoalView } from '@deepseek-ai/dsh-goal'
+import type { SessionProjectionRegistry } from '@deepseek-ai/dsh-session-projection'
+import type { SubagentRuntime } from '@deepseek-ai/dsh-subagent'
+import type {
+  ToolExecutionFailure,
+  ToolExecutionResult,
+} from '@deepseek-ai/dsh-tools'
+import type { WorkingDirectoryService } from '@deepseek-ai/dsh-working-directory'
+
+import { absoluteFilePath, insideWorktree } from './worktree-path.ts'
+
+const leadDenied =
+  'Auto Team: Lead coordinates, reviews, and integrates. Delegate implementation to local execution agents.'
+const worktreeRequired =
+  'Auto Team: use the official Worktree tool in this agent session to create and enter its own worktree before writing. If unavailable, stop writes and ask the Lead to check the profile or arrange a separate workspace.'
+const pathDenied =
+  'Auto Team: write or edit an absolute file_path inside this session’s verified worktree; do not write to the Git worktree marker.'
+const stateChanged =
+  'Auto Team: the execution or worktree state changed before this write. Recheck the current team, goal, and worktree before retrying.'
+
+type OwnedCheckout = WorktreeCreation['worktree']
+
+type ExecutionHost = Context & {
+  readonly agentTeams: TeamService
+  readonly sessionProjections: SessionProjectionRegistry
+  readonly subagents: SubagentRuntime
+  readonly workingDirectory: WorkingDirectoryService
+}
+
+interface Execution {
+  readonly root: Agent
+  readonly goal: GoalView
+  readonly role: 'lead' | 'worker'
+}
+
+function executionOf(
+  ctx: ExecutionHost,
+  agent: Agent | undefined,
+): Execution | undefined {
+  if (agent === undefined) {
+    return undefined
+  }
+  try {
+    const root = ctx.subagents.rootOf(agent)
+    if (!ctx.agentTeams.isEnabled(root)) {
+      return undefined
+    }
+    const goal = ctx.goals.get(root)
+    if (goal?.phase !== 'active' || goal.activation !== 'armed') {
+      return undefined
+    }
+    if (root === agent) {
+      return { root, goal, role: 'lead' }
+    }
+    return { root, goal, role: 'worker' }
+  } catch {
+    // A stale Agent or unreadable native state cannot opt a session into our rules.
+    return undefined
+  }
+}
+
+function worktreeOf(
+  ctx: ExecutionHost,
+  { session }: Agent,
+): OwnedCheckout | undefined {
+  try {
+    const cwd = ctx.workingDirectory.get(session)
+    const { worktree = [] } = ctx.sessionProjections.snapshot(session, [
+      'worktree',
+    ]).values
+    const matches = worktree.filter(
+      (entry) => entry.owned && entry.worktree.path === cwd,
+    )
+    if (matches.length === 1) {
+      return matches[0]?.worktree
+    }
+  } catch {
+    // An active worker without verifiable ownership must not write.
+  }
+  return undefined
+}
+
+function worktreeGuidance(ctx: ExecutionHost, agent: Agent): string {
+  if (worktreeOf(ctx, agent) !== undefined) {
+    return 'Use your current owned worktree.'
+  }
+  if (ctx.tools.get('create_worktree', agent) !== undefined) {
+    return 'Use create_worktree in your own session with a unique branch name and the agreed local base commit.'
+  }
+  if (ctx.tools.get('enter_worktree', agent) !== undefined) {
+    return 'Use enter_worktree in your own session with a unique name and an explicit local from commit; do not enter an existing checkout.'
+  }
+  return 'The official worktree tool is unavailable. Stop before writing and tell the Lead.'
+}
+
+function guidance(ctx: ExecutionHost, agent: Agent | undefined): string {
+  const execution = executionOf(ctx, agent)
+  if (execution === undefined || agent === undefined) {
+    return ''
+  }
+  const condition =
+    'Auto Team applies only while the root session has native Agent Teams enabled and a live, active goal.'
+  if (execution.role === 'lead') {
+    return `${condition} As Lead, assign independent tasks to local execution agents with separate worktrees, a base commit, and acceptance criteria. Coordinate, review their diffs and tests, and integrate only as authorized; do not implement changes yourself or bypass write restrictions with other tools. Do not force parallelism for inseparable work.`
+  }
+  return [
+    condition,
+    worktreeGuidance(ctx, agent),
+    'Implement and verify only in your own worktree, using absolute file paths; do not bypass write restrictions with shell or other tools. Report the branch, changes, test results, and unresolved issues to the Lead using native team communication.',
+  ].join(' ')
+}
+
+function isProtected(name: string): boolean {
+  return name === 'write' || name === 'edit'
+}
+
+function deny(reason: string): ToolExecutionFailure {
+  return {
+    isError: true,
+    content: [{ type: 'text', text: reason }],
+    error: { message: reason },
+  }
+}
+
+function writeDenial(
+  ctx: ExecutionHost,
+  name: string,
+  agent: Agent | undefined,
+): string | undefined {
+  if (!isProtected(name) || agent === undefined) {
+    return undefined
+  }
+  const execution = executionOf(ctx, agent)
+  if (execution?.role === 'lead') {
+    return leadDenied
+  }
+  if (execution?.role === 'worker' && worktreeOf(ctx, agent) === undefined) {
+    return worktreeRequired
+  }
+  return undefined
+}
+
+/**
+ * Share one live execution decision between prompt assembly and the native tool
+ * pipeline.
+ */
+export function installExecution(ctx: ExecutionHost): void {
+  const lifetime = new AbortController()
+  ctx.effect(() => (): void => {
+    lifetime.abort()
+  })
+  ctx.effect(() =>
+    ctx.systemPrompt.section({
+      name: 'auto-team:execution',
+      order: ctx.systemPrompt.getSectionOrder('TEAM_POLICY'),
+      text: ({ agent }) => guidance(ctx, agent),
+    }),
+  )
+  ctx.effect(() =>
+    ctx.tools.guard(({ name, agent }) => writeDenial(ctx, name, agent)),
+  )
+  ctx.on('tools/execute', async (exec, next): Promise<ToolExecutionResult> => {
+    const { agent, name, signal } = exec
+    if (!isProtected(name) || agent === undefined || signal.aborted) {
+      return next()
+    }
+    const execution = executionOf(ctx, agent)
+    if (execution === undefined) {
+      return next()
+    }
+    if (execution.role === 'lead') {
+      return deny(leadDenied)
+    }
+    const worktree = worktreeOf(ctx, agent)
+    if (worktree === undefined) {
+      return deny(worktreeRequired)
+    }
+    const file = absoluteFilePath(exec.arguments)
+    if (file === undefined) {
+      return deny(pathDenied)
+    }
+    const checkSignal = AbortSignal.any([signal, lifetime.signal])
+    let inside = false
+    try {
+      inside = await insideWorktree(ctx.fs, file, {
+        cwd: worktree.path,
+        signal: checkSignal,
+      })
+    } catch {
+      inside = false
+    }
+    if (signal.aborted) {
+      return next()
+    } // Native dispatch owns the cancellation result; it will not run the body.
+    if (lifetime.signal.aborted) {
+      return deny(stateChanged)
+    }
+    const current = executionOf(ctx, agent)
+    const currentTree = worktreeOf(ctx, agent)
+    if (
+      current?.root !== execution.root
+      || current.goal.id !== execution.goal.id
+      || current.goal.revision !== execution.goal.revision
+      || currentTree?.path !== worktree.path
+      || currentTree.branch !== worktree.branch
+      || currentTree.baseCommit !== worktree.baseCommit
+    ) {
+      return deny(stateChanged)
+    }
+    if (!inside) {
+      return deny(pathDenied)
+    }
+    return next()
+  })
+}
