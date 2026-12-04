@@ -77,8 +77,14 @@ install to a live profile or imply that a new version is available on npm.
 
 ## What the write checks cover
 
-While the policy applies, it rejects the Lead's native `write` and `edit`
-calls. For an execution agent, the same tools require a worktree created by
+The current session's working directory has two exceptions: its top-level
+`AGENTS.md` and files under `.agents/`. Both the Lead and execution agents
+can use native `write` / `edit` on those files without an owned worktree,
+subject to DSH permissions. `.agents/worktrees/` and links to targets outside
+the exception do not qualify.
+
+For other files, the policy rejects the Lead's native `write` and `edit` calls.
+For an execution agent, the same tools require a worktree created by
 that session, an effective working directory that matches that checkout, and a
 verified target inside it. A normal Git directory, inherited records, entering
 another agent's worktree, and a path that cannot be verified do not qualify.
@@ -100,7 +106,8 @@ sandbox.
 If a worktree cannot be created or verified (for example, the official module is
 missing, the directory is not a Git repository, a branch conflicts, permissions
 are denied, or resume falls back to the project directory), keep the affected
-execution agent on read-only work rather than writing in the shared checkout.
+execution agent on read-only implementation work rather than writing project
+files in the shared checkout.
 Resolve the native issue and recheck ownership and the working directory. If
 needed, a person can prepare and verify a separate native Workspace for a
 manual handoff; it does not become the existing agent's owned worktree.

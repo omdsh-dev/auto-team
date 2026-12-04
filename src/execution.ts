@@ -6,12 +6,19 @@ import type { GoalView } from '@deepseek-ai/dsh-goal'
 import type { SessionProjectionRegistry } from '@deepseek-ai/dsh-session-projection'
 import type { SubagentRuntime } from '@deepseek-ai/dsh-subagent'
 import type {
+  ToolExecution,
   ToolExecutionFailure,
   ToolExecutionResult,
 } from '@deepseek-ai/dsh-tools'
 import type { WorkingDirectoryService } from '@deepseek-ai/dsh-working-directory'
 
-import { absoluteFilePath, insideWorktree } from './worktree-path.ts'
+import {
+  absoluteFilePath,
+  filePath,
+  insideWorktree,
+  instructionPath,
+  resolvesToInstruction,
+} from './worktree-path.ts'
 
 const leadDenied =
   'Auto Team: Lead coordinates, reviews, and integrates. Delegate implementation to local execution agents.'
@@ -19,6 +26,8 @@ const worktreeRequired =
   'Auto Team: use the official Worktree tool in this agent session to create and enter its own worktree before writing. If unavailable, stop writes and ask the Lead to check the profile or arrange a separate workspace.'
 const pathDenied =
   'Auto Team: write or edit an absolute file_path inside this session’s verified worktree; do not write to the Git worktree marker.'
+const instructionGuidance =
+  'The current workspace’s root AGENTS.md and .agents/ guidance files are exempt from Auto Team’s write checks; .agents/worktrees/ is not. Native permissions still apply.'
 const stateChanged =
   'Auto Team: the execution or worktree state changed before this write. Recheck the current team, goal, and worktree before retrying.'
 
@@ -94,7 +103,7 @@ function worktreeGuidance(ctx: ExecutionHost, agent: Agent): string {
   if (ctx.tools.get('enter_worktree', agent) !== undefined) {
     return 'Use enter_worktree in your own session with a unique name and an explicit local from commit; do not enter an existing checkout.'
   }
-  return 'The official worktree tool is unavailable. Stop before writing and tell the Lead.'
+  return 'The official worktree tool is unavailable. Stop before writing implementation files and tell the Lead.'
 }
 
 function guidance(ctx: ExecutionHost, agent: Agent | undefined): string {
@@ -105,11 +114,12 @@ function guidance(ctx: ExecutionHost, agent: Agent | undefined): string {
   const condition =
     'Auto Team applies only while the root session has native Agent Teams enabled and a live, active goal.'
   if (execution.role === 'lead') {
-    return `${condition} As Lead, assign independent tasks to local execution agents with separate worktrees, a base commit, and acceptance criteria. Coordinate, review their diffs and tests, and integrate only as authorized; do not implement changes yourself or bypass write restrictions with other tools. Do not force parallelism for inseparable work.`
+    return `${condition} As Lead, assign independent tasks to local execution agents with separate worktrees, a base commit, and acceptance criteria. Coordinate, review their diffs and tests, and integrate only as authorized; do not implement changes yourself or bypass write restrictions with other tools. Do not force parallelism for inseparable work. ${instructionGuidance}`
   }
   return [
     condition,
     worktreeGuidance(ctx, agent),
+    instructionGuidance,
     'Implement and verify only in your own worktree, using absolute file paths; do not bypass write restrictions with shell or other tools. Report the branch, changes, test results, and unresolved issues to the Lead using native team communication.',
   ].join(' ')
 }
@@ -126,13 +136,31 @@ function deny(reason: string): ToolExecutionFailure {
   }
 }
 
+function currentDirectory(
+  ctx: ExecutionHost,
+  agent: Agent,
+): string | undefined {
+  try {
+    return ctx.workingDirectory.get(agent.session)
+  } catch {
+    return undefined
+  }
+}
+
 function writeDenial(
   ctx: ExecutionHost,
-  name: string,
-  agent: Agent | undefined,
+  {
+    name,
+    agent,
+    arguments: args,
+  }: Pick<ToolExecution, 'name' | 'agent' | 'arguments'>,
 ): string | undefined {
   if (!isProtected(name) || agent === undefined) {
     return undefined
+  }
+  const cwd = currentDirectory(ctx, agent)
+  if (cwd !== undefined && instructionPath(cwd, filePath(args)) !== undefined) {
+    return undefined // The dispatch listener still verifies the resolved path.
   }
   const execution = executionOf(ctx, agent)
   if (execution?.role === 'lead') {
@@ -142,6 +170,52 @@ function writeDenial(
     return worktreeRequired
   }
   return undefined
+}
+
+async function verifiedInstructionDirectory(
+  ctx: ExecutionHost,
+  { agent, arguments: args }: { agent: Agent; arguments: unknown },
+  signal: AbortSignal,
+): Promise<string | undefined> {
+  const cwd = currentDirectory(ctx, agent)
+  const rawPath = filePath(args)
+  if (cwd === undefined || rawPath === undefined) {
+    return undefined
+  }
+  const candidate = instructionPath(cwd, rawPath)
+  if (
+    candidate !== undefined
+    && (await resolvesToInstruction(
+      ctx.fs,
+      { rawPath, candidate },
+      { cwd, signal },
+    ))
+  ) {
+    return cwd
+  }
+  return undefined
+}
+
+function sameExecution(
+  previous: Execution,
+  current: Execution | undefined,
+): boolean {
+  return (
+    current?.root === previous.root
+    && current.goal.id === previous.goal.id
+    && current.goal.revision === previous.goal.revision
+  )
+}
+
+function sameWorktree(
+  previous: OwnedCheckout,
+  current: OwnedCheckout | undefined,
+): boolean {
+  return (
+    current?.path === previous.path
+    && current.branch === previous.branch
+    && current.baseCommit === previous.baseCommit
+  )
 }
 
 /**
@@ -160,9 +234,7 @@ export function installExecution(ctx: ExecutionHost): void {
       text: ({ agent }) => guidance(ctx, agent),
     }),
   )
-  ctx.effect(() =>
-    ctx.tools.guard(({ name, agent }) => writeDenial(ctx, name, agent)),
-  )
+  ctx.effect(() => ctx.tools.guard((exec) => writeDenial(ctx, exec)))
   ctx.on('tools/execute', async (exec, next): Promise<ToolExecutionResult> => {
     const { agent, name, signal } = exec
     if (!isProtected(name) || agent === undefined || signal.aborted) {
@@ -172,10 +244,28 @@ export function installExecution(ctx: ExecutionHost): void {
     if (execution === undefined) {
       return next()
     }
+    const checkSignal = AbortSignal.any([signal, lifetime.signal])
+    const worktree = worktreeOf(ctx, agent)
+    const instructionCwd = await verifiedInstructionDirectory(
+      ctx,
+      { agent, arguments: exec.arguments },
+      checkSignal,
+    )
+    if (signal.aborted) {
+      return next()
+    }
+    if (lifetime.signal.aborted) {
+      return deny(stateChanged)
+    }
+    if (instructionCwd !== undefined) {
+      if (currentDirectory(ctx, agent) !== instructionCwd) {
+        return deny(stateChanged)
+      }
+      return next()
+    }
     if (execution.role === 'lead') {
       return deny(leadDenied)
     }
-    const worktree = worktreeOf(ctx, agent)
     if (worktree === undefined) {
       return deny(worktreeRequired)
     }
@@ -183,7 +273,6 @@ export function installExecution(ctx: ExecutionHost): void {
     if (file === undefined) {
       return deny(pathDenied)
     }
-    const checkSignal = AbortSignal.any([signal, lifetime.signal])
     let inside = false
     try {
       inside = await insideWorktree(ctx.fs, file, {
@@ -202,12 +291,8 @@ export function installExecution(ctx: ExecutionHost): void {
     const current = executionOf(ctx, agent)
     const currentTree = worktreeOf(ctx, agent)
     if (
-      current?.root !== execution.root
-      || current.goal.id !== execution.goal.id
-      || current.goal.revision !== execution.goal.revision
-      || currentTree?.path !== worktree.path
-      || currentTree.branch !== worktree.branch
-      || currentTree.baseCommit !== worktree.baseCommit
+      !sameExecution(execution, current)
+      || !sameWorktree(worktree, currentTree)
     ) {
       return deny(stateChanged)
     }

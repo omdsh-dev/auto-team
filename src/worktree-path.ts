@@ -2,12 +2,20 @@ import paths from 'node:path'
 
 import type { FileSystem } from '@deepseek-ai/dsh-fs'
 
-function absoluteFilePath(args: unknown): string | undefined {
+function filePath(args: unknown): string | undefined {
   if (args === null || typeof args !== 'object' || !('file_path' in args)) {
     return undefined
   }
   const { file_path: path } = args
-  if (typeof path !== 'string' || !paths.isAbsolute(path)) {
+  if (typeof path === 'string' && path.trim() !== '') {
+    return path
+  }
+  return undefined
+}
+
+function absoluteFilePath(args: unknown): string | undefined {
+  const path = filePath(args)
+  if (path === undefined || !paths.isAbsolute(path)) {
     return undefined
   }
   if (
@@ -49,4 +57,72 @@ async function insideWorktree(
   )
 }
 
-export { absoluteFilePath, insideWorktree }
+function instructionPath(
+  cwd: string,
+  file: string | undefined,
+): string | undefined {
+  if (file === undefined) {
+    return undefined
+  }
+  const { root } = paths.parse(file)
+  if (
+    process.platform === 'win32'
+    && root !== ''
+    && (root.length <= 1 || !paths.isAbsolute(file))
+  ) {
+    return undefined
+  }
+  // Match path components, not prefixes. Native linked checkouts are not instructions.
+  const target = paths.resolve(cwd, file)
+  const parts = paths.relative(cwd, target).split(paths.sep)
+  if (
+    process.platform === 'win32'
+    && parts.some((part) => /[ .:]$|:/u.test(part))
+  ) {
+    return undefined
+  }
+  const [first, second] = parts.map((part) => {
+    if (process.platform === 'win32') {
+      return part.toLowerCase()
+    }
+    return part
+  })
+  if (parts.length === 1) {
+    const instructions = paths.join(cwd, 'AGENTS.md')
+    if (paths.relative(instructions, target) === '') {
+      return target
+    }
+  }
+  if (first === '.agents' && second !== undefined && second !== 'worktrees') {
+    return target
+  }
+  return undefined
+}
+
+async function resolvesToInstruction(
+  fs: FileSystem,
+  { rawPath, candidate }: { rawPath: string; candidate: string },
+  options: { cwd: string; signal: AbortSignal },
+): Promise<boolean> {
+  try {
+    const [root, target] = await Promise.all([
+      fs.resolve(options.cwd, options),
+      fs.resolve(rawPath, options),
+    ])
+    return (
+      paths.relative(options.cwd, fs.processPath(root)) === ''
+      && fs.contains(root, target)
+      && paths.relative(candidate, fs.processPath(target)) === ''
+    )
+  } catch {
+    return false
+  }
+}
+
+export {
+  absoluteFilePath,
+  filePath,
+  insideWorktree,
+  instructionPath,
+  resolvesToInstruction,
+}

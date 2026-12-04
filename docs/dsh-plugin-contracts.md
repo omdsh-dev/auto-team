@@ -80,8 +80,8 @@ prove its workspace, the supported writes fail closed.
    next evaluation sees new facts; old session history or in-flight requests
    are not forcibly rewritten or withdrawn.
 4. `ctx.tools.guard` evaluates the same policy synchronously for native
-   `write` and `edit`. Reject an applicable Lead or a known execution agent
-   without valid workspace evidence. A passing guard only advances the native
+   `write` and `edit`. Except for candidate guidance paths, reject an applicable
+   Lead or a known execution agent without valid workspace evidence. A passing guard only advances the native
    tool pipeline; it does not confer permission. In the public `tools/execute`
    dispatch, reject failed path checks before the original body; delegate with
    `next()` only on the permitted or inapplicable path. Do not alter tool
@@ -92,7 +92,12 @@ prove its workspace, the supported writes fail closed.
    inherited record, a parent's checkout passed as cwd, a normal Git directory
    or entering an existing worktree is not ownership. The projection alone is
    not proof of a current checkout or of permissions.
-6. Require an absolute `file_path`. Use the same host `ctx.fs` provider's
+6. Exempt the effective cwd’s top-level `AGENTS.md` and files under its
+   `.agents/`, excluding `.agents/worktrees/`. The synchronous guard only
+   identifies candidates; dispatch uses the original path and the native FS
+   to verify that the resolved target is the expected in-scope path and the
+   cwd is still current. Native permissions and approvals are unchanged.
+7. For writes outside that exception, require an absolute `file_path`. Use the same host `ctx.fs` provider's
    `resolve`, `processPath`, `lstat` and `contains` to check that the recorded
    checkout is still the same directory, its `.git` file is present without
    following a replacement link, and the target is inside the checkout. The

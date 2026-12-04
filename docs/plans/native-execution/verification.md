@@ -2,6 +2,10 @@
 
 本次只在隔离 Windows profile 验证。没有读取、恢复、运行旧 Auto Team 实现，也没有修改正在运行的 DSH、用户 profile、包版本或 Git 发布状态。完整验收口径仍见[验收矩阵](acceptance.md)；本页只记录实际证据。
 
+## 后续规则：指导文件不受写入检查约束
+
+以当前会话工作目录为准，顶层 `AGENTS.md` 和 `.agents/` 下的文件不受 Auto Team 检查；官方链接检出存放区 `.agents/worktrees/` 不豁免。Windows rc.5 隔离 profile `instructions` 实测：Lead 可以原生写入和编辑指导文件，Worker 未建树前也可以；普通文件、嵌套的同名文件、`.agents/worktrees/` 和越界 junction 仍被拒绝；两个 Worker 创建自有工作树后正常写入和编辑。实测日志位于本机临时目录 `%LOCALAPPDATA%/Temp/dsh-autoteam-instructions-218b61`，`instructions01.stdout` 返回 `NATIVE_ACCEPTANCE_OK enforced f11`（退出 0）。下述 round3 记录是重写的历史基线，不含此后续例外。
+
 ## 宿主与制品
 
 - **宿主：**安装版 DSH Next 2.0.24-next 的无界面 CLI 实际报告 `0.2.2-rc.5`，对应官方发行标签 `9c2670d3bce5275e0d1610272958121af87787bb`。由 Electron 的 Node 模式执行官方桌面 CLI，未打开另一套 GUI。载体 EXE SHA256 `37B45397EEC580D32C8BE1355E2065E01A83FA4C946749CB1D0ACEFCA94CF3D8`；ASAR SHA256 `3BCCF05A97AEB6BED3C3CC7EBE958533C0E6E4AFA6C902D274776B572411AEFA`。
