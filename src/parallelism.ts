@@ -61,14 +61,14 @@ function leadHint(
   const running = runningIn(ctx, root)
   if (running < settings.lower) {
     return [
-      `Auto Team parallelism: ${running} running local subagents, below the lower bound ${settings.lower}.`,
+      `Auto Team parallelism: ${running} running local subagents, below the lower bound.`,
       'If independent work can be split safely, consider delegating it to additional local subagents',
       'through the native team workflow, within host limits and approvals. Do not force parallelism.',
     ].join(' ')
   }
   if (running > settings.upper) {
     return [
-      `Auto Team parallelism: ${running} running local subagents, above the upper bound ${settings.upper}.`,
+      `Auto Team parallelism: ${running} running local subagents, above the upper bound.`,
       'Let active work continue; do not stop, rush, or archive active tasks.',
       'Review only already completed worktrees and branches for safe cleanup. First verify that no processes use them',
       'and that no uncommitted, untracked, ignored, or unintegrated work would be lost. Retain anything uncertain',
