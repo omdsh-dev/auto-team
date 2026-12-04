@@ -9,11 +9,10 @@ operation and migration steps. None of these documents is a runtime test report.
 
 ## Entry and ownership
 
-- `@oh-my-dsh/auto-team` is a host-only ESM Cordis **function plugin**.
+- `@oh-my-dsh/auto-team` is an ESM Cordis **function plugin** with a host entry and an optional Web client face.
   Its namespace exposes the named exports `name` (`auto-team`), `inject`,
   Schemastery `Config`, and `apply`. No default export: Loader can unwrap a
-  default instead of using the namespace. The host entry has no browser face,
-  custom tool, command or public service of its own.
+  default instead of using the namespace. The host entry registers no custom tool or command. The Web face contributes to `conversation.composer.dock`; it does not replace the composer or its activity controls.
 - The entry owns Loader assembly and fiber-scoped registrations. The execution
   policy owns the shared live decision for prompt and tool execution. DSH owns
   team membership and delegation, messages and progress, native goal state and
@@ -143,6 +142,21 @@ without inserting duplicates. Confirm the effective row in the selected profile,
 not just the package installation. For a profile-local id override, review the
 complete effective `config`; an id-targeted override replaces that value
 rather than deep-merging it. Keep credentials out of profile patches.
+
+## Web parallelism advisory
+
+The optional Web client lives in the session-scoped `conversation.composer.dock`
+slot, after native activity and usage. The host registers an owner-only
+pair of exact routes under `/api/auto-team/parallelism/` when the official
+Connection is available; headless profiles do not depend on it. Requests
+identify an exact live local root, with no fallback to the active session.
+
+Settings are in-memory per root session: off, lower 0 and upper 8 by default.
+The live count follows the native Agent Registry and root relationship rather
+than the total number of agents shown by session history. Draft bounds only
+change host settings when applied. The separate prompt section uses the same
+native team/goal activation criteria as the execution feature and never runs a
+command or alters the original write policy.
 
 ## Display metadata and icon
 

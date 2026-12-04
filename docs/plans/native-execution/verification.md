@@ -2,6 +2,10 @@
 
 本次只在隔离 Windows profile 验证。没有读取、恢复、运行旧 Auto Team 实现，也没有修改正在运行的 DSH、用户 profile、包版本或 Git 发布状态。完整验收口径仍见[验收矩阵](acceptance.md)；本页只记录实际证据。
 
+## 后续功能：Web 状态栏并行度
+
+Windows DSH `0.2.2-rc.5`：独立临时 Web profile 由官方管理器安装包含 `lib/client.js` 的制品。Chromium 实际加载插件，在本地根会话的原生 Dock 末端呈现并行度按钮；打开后显示开关默认关、两个阈值默认 0/8、当前运行数 0 和独立 O 标记，打开开关请求返回 HTTP 200 并更新界面。两个键盘滑块分别改为 1 和 7，保存并重开弹窗仍为 1/7。原生公开连接为两条精确 owner 路由，未使用兼容豁免或修改宿主；浏览器测试不调用外部模型。宿主逻辑另通过进程内实模块断言验证两个根互不影响、计数排除 idle 和其他根、开启后两侧提示及 Team/Goal 静默条件。未在现有用户 profile 部署，也未重跑 alpha 或其他平台的 Web 矩阵。
+
 ## 后续规则：指导文件不受写入检查约束
 
 以当前会话工作目录为准，顶层 `AGENTS.md` 和 `.agents/` 下的文件不受 Auto Team 检查；官方链接检出存放区 `.agents/worktrees/` 不豁免。Windows rc.5 隔离 profile `instructions` 实测：Lead 可以原生写入和编辑指导文件，Worker 未建树前也可以；普通文件、嵌套的同名文件、`.agents/worktrees/` 和越界 junction 仍被拒绝；两个 Worker 创建自有工作树后正常写入和编辑。实测日志位于本机临时目录 `%LOCALAPPDATA%/Temp/dsh-autoteam-instructions-218b61`，`instructions01.stdout` 返回 `NATIVE_ACCEPTANCE_OK enforced f11`（退出 0）。下述 round3 记录是重写的历史基线，不含此后续例外。

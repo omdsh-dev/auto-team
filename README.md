@@ -6,7 +6,7 @@ Auto Team is a host plugin for DeepSeek Harness (DSH). It helps a Lead coordinat
 parallel implementation **after you enable native Agent Teams and set an active
 goal**. The Lead keeps the main checkout; local execution agents work in separate
 DSH-created Git worktrees. DSH still owns delegation, conversations, progress,
-and the goal lifecycle. Auto Team adds no separate UI, tools, or scheduler.
+and the goal lifecycle. Auto Team adds a Web composer-dock control, but no separate tools or scheduler.
 
 ## Set up an isolated profile
 
@@ -74,6 +74,20 @@ install to a live profile or imply that a new version is available on npm.
    session archival, stop processes using the worktree and check everything to
    retain, including untracked and ignored files. Check the official host's
    archive policy (including `retainOnArchive`) if the checkout must be kept.
+
+## Parallelism in Web
+
+In a local root session, select **Parallelism** at the end of the composer dock.
+The circle shows the current number of running subagents; the two handles set
+an inclusive lower and upper bound from 0 to 8. The display shows the actual
+count even when it exceeds the scale. The switch defaults to off independently
+for each session, and the settings reset when the plugin or host restarts.
+
+When enabled and native Agent Teams and a goal are both active, the Lead gets a
+prompt below the lower bound to delegate more independent work, or above the
+upper bound to review completed worktrees and branches that can be cleaned up
+safely. Equality and in-range counts cause no extra prompt. The control does not
+automatically delegate, cancel an agent, or delete Git resources.
 
 ## What the write checks cover
 
