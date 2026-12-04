@@ -73,6 +73,10 @@ dsh --profile "<隔离 profile>" --dump-config
 
 ## 写入检查的范围
 
+同一个小窗中，「启用写入限制」位于「启用并行度提示」下方。这两个开关互不影响。
+写入限制对每个本地根会话默认开启；关闭后，该根及其子 Agent 不再受 Auto Team
+额外的写入限制，原生 DSH 权限和审批仍然生效。重新加载插件或重启宿主后恢复默认。
+
 以**当前会话的工作目录**为准，顶层 `AGENTS.md` 和 `.agents/` 下的文件不受
 Auto Team 写入检查约束。Lead 和执行 Agent 无需先创建工作树，也可用原生
 `write` / `edit` 修改这些文件，但仍须遵守 DSH 原生权限。`.agents/worktrees/`

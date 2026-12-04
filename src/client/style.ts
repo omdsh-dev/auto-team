@@ -56,6 +56,8 @@ export const style = `
 .atp-description { margin: 4px 0 12px; }
 .atp-toggle { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; cursor: pointer; }
 .atp-toggle input { margin: 0; accent-color: var(--atp-accent); }
+.atp-toggle:has(+ .atp-toggle), .atp-toggle:has(+ .atp-toggle-note) { margin-bottom: 6px; }
+.atp-toggle-note { margin: 0 0 14px; color: var(--dsw-alias-label-tertiary, #b1b4bf); }
 .atp-bounds, .atp-scale { display: flex; justify-content: space-between; }
 .atp-slider { position: relative; height: 52px; direction: ltr; }
 .atp-track {

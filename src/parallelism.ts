@@ -4,6 +4,7 @@ import type { ConnectionRpcResult } from '@deepseek-ai/dsh-client-connection'
 
 type ParallelismSettings = Readonly<{
   enabled: boolean
+  restrictWrites: boolean
   lower: number
   upper: number
 }>
@@ -13,6 +14,7 @@ const minParallelism = 0
 const maxParallelism = 8
 const defaults: ParallelismSettings = {
   enabled: false,
+  restrictWrites: true,
   lower: minParallelism,
   upper: maxParallelism,
 }
@@ -95,18 +97,20 @@ function settingsPatch(
 ): ParallelismSettings | undefined {
   const {
     enabled = current.enabled,
+    restrictWrites = current.restrictWrites,
     lower = current.lower,
     upper = current.upper,
   } = payload
   if (
     typeof enabled !== 'boolean'
+    || typeof restrictWrites !== 'boolean'
     || !isBound(lower)
     || !isBound(upper)
     || lower > upper
   ) {
     return undefined
   }
-  return { enabled, lower, upper }
+  return { enabled, restrictWrites, lower, upper }
 }
 
 function failure(code: string, message: string): ConnectionRpcResult<never> {
@@ -116,10 +120,16 @@ function failure(code: string, message: string): ConnectionRpcResult<never> {
 const getEndpoint = 'auto-team/parallelism/get'
 const updateEndpoint = 'auto-team/parallelism/update'
 const getFields = new Set(['sessionId'])
-const updateFields = new Set(['sessionId', 'enabled', 'lower', 'upper'])
+const updateFields = new Set([
+  'sessionId',
+  'enabled',
+  'restrictWrites',
+  'lower',
+  'upper',
+])
 
 /** Register the root-only advisory and the optional native browser RPC channel. */
-export function installParallelism(ctx: Context): void {
+export function installParallelism(ctx: Context): (root: Agent) => boolean {
   // Weak Session keys isolate roots and forks without keeping dead sessions alive.
   // Unload/restart resets the settings; they are not written into native state.
   const settings = new WeakMap<Agent['session'], ParallelismSettings>()
@@ -181,7 +191,7 @@ export function installParallelism(ctx: Context): void {
       if (patch === undefined) {
         return failure(
           'gateway/bad-request',
-          'Expected a boolean switch and ordered integer bounds from 0 to 8.',
+          'Expected boolean switches and ordered integer bounds from 0 to 8.',
         )
       }
       settings.set(root.session, patch)
@@ -217,4 +227,5 @@ export function installParallelism(ctx: Context): void {
       })
     }
   })
+  return (root) => (settings.get(root.session) ?? defaults).restrictWrites
 }

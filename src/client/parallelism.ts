@@ -11,10 +11,13 @@ interface Bounds {
 
 interface ParallelismSnapshot extends Bounds {
   enabled: boolean
+  restrictWrites: boolean
   running: number
 }
 
-type Update = Partial<Bounds & Pick<ParallelismSnapshot, 'enabled'>>
+type Update = Partial<
+  Bounds & Pick<ParallelismSnapshot, 'enabled' | 'restrictWrites'>
+>
 
 type Reading =
   | { status: 'ready'; value: ParallelismSnapshot }
@@ -30,11 +33,12 @@ function isSnapshot(value: unknown): value is ParallelismSnapshot {
   if (typeof value !== 'object' || value === null) {
     return false
   }
-  const { lower, upper, running, enabled } = value as Partial<
+  const { lower, upper, running, enabled, restrictWrites } = value as Partial<
     Record<keyof ParallelismSnapshot, unknown>
   >
   return (
     typeof enabled === 'boolean'
+    && typeof restrictWrites === 'boolean'
     && typeof lower === 'number'
     && Number.isInteger(lower)
     && lower >= MIN_AGENTS

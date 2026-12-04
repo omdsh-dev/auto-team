@@ -106,13 +106,27 @@ function worktreeGuidance(ctx: ExecutionHost, agent: Agent): string {
   return 'The official worktree tool is unavailable. Stop before writing implementation files and tell the Lead.'
 }
 
-function guidance(ctx: ExecutionHost, agent: Agent | undefined): string {
+type RestrictWrites = (root: Agent) => boolean
+
+function guidance(
+  ctx: ExecutionHost,
+  agent: Agent | undefined,
+  restrictWrites: RestrictWrites,
+): string {
   const execution = executionOf(ctx, agent)
   if (execution === undefined || agent === undefined) {
     return ''
   }
   const condition =
     'Auto Team applies only while the root session has native Agent Teams enabled and a live, active goal.'
+  if (!restrictWrites(execution.root)) {
+    const nativeOnly =
+      'Auto Team write restrictions are off; native permissions still apply.'
+    if (execution.role === 'lead') {
+      return `${condition} Coordinate independent tasks, review results, and integrate only as authorized. ${nativeOnly}`
+    }
+    return `Coordinate changes with the Lead, avoid overwriting other agents’ work, and report results through native team communication. ${nativeOnly}`
+  }
   if (execution.role === 'lead') {
     return `${condition} As Lead, assign independent tasks to local execution agents with separate worktrees, a base commit, and acceptance criteria. Coordinate, review their diffs and tests, and integrate only as authorized; do not implement changes yourself or bypass write restrictions with other tools. Do not force parallelism for inseparable work. ${instructionGuidance}`
   }
@@ -154,6 +168,7 @@ function writeDenial(
     agent,
     arguments: args,
   }: Pick<ToolExecution, 'name' | 'agent' | 'arguments'>,
+  restrictWrites: RestrictWrites,
 ): string | undefined {
   if (!isProtected(name) || agent === undefined) {
     return undefined
@@ -163,10 +178,13 @@ function writeDenial(
     return undefined // The dispatch listener still verifies the resolved path.
   }
   const execution = executionOf(ctx, agent)
-  if (execution?.role === 'lead') {
+  if (execution === undefined || !restrictWrites(execution.root)) {
+    return undefined
+  }
+  if (execution.role === 'lead') {
     return leadDenied
   }
-  if (execution?.role === 'worker' && worktreeOf(ctx, agent) === undefined) {
+  if (worktreeOf(ctx, agent) === undefined) {
     return worktreeRequired
   }
   return undefined
@@ -222,7 +240,10 @@ function sameWorktree(
  * Share one live execution decision between prompt assembly and the native tool
  * pipeline.
  */
-export function installExecution(ctx: ExecutionHost): void {
+export function installExecution(
+  ctx: ExecutionHost,
+  restrictWrites: RestrictWrites,
+): void {
   const lifetime = new AbortController()
   ctx.effect(() => (): void => {
     lifetime.abort()
@@ -231,17 +252,19 @@ export function installExecution(ctx: ExecutionHost): void {
     ctx.systemPrompt.section({
       name: 'auto-team:execution',
       order: ctx.systemPrompt.getSectionOrder('TEAM_POLICY'),
-      text: ({ agent }) => guidance(ctx, agent),
+      text: ({ agent }) => guidance(ctx, agent, restrictWrites),
     }),
   )
-  ctx.effect(() => ctx.tools.guard((exec) => writeDenial(ctx, exec)))
+  ctx.effect(() =>
+    ctx.tools.guard((exec) => writeDenial(ctx, exec, restrictWrites)),
+  )
   ctx.on('tools/execute', async (exec, next): Promise<ToolExecutionResult> => {
     const { agent, name, signal } = exec
     if (!isProtected(name) || agent === undefined || signal.aborted) {
       return next()
     }
     const execution = executionOf(ctx, agent)
-    if (execution === undefined) {
+    if (execution === undefined || !restrictWrites(execution.root)) {
       return next()
     }
     const checkSignal = AbortSignal.any([signal, lifetime.signal])
@@ -292,6 +315,7 @@ export function installExecution(ctx: ExecutionHost): void {
     const currentTree = worktreeOf(ctx, agent)
     if (
       !sameExecution(execution, current)
+      || !restrictWrites(execution.root)
       || !sameWorktree(worktree, currentTree)
     ) {
       return deny(stateChanged)

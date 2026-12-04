@@ -91,6 +91,12 @@ automatically delegate, cancel an agent, or delete Git resources.
 
 ## What the write checks cover
 
+In the same pop-up, **Enable write restrictions** appears below the parallelism
+switch. It defaults to on for each local root session and is independent of
+parallelism guidance. Turning it off removes only Auto Team’s write restrictions
+for that root and its subagents; native DSH permissions and approvals still apply.
+Reloading the plugin or restarting the host restores the default.
+
 The current session's working directory has two exceptions: its top-level
 `AGENTS.md` and files under `.agents/`. Both the Lead and execution agents
 can use native `write` / `edit` on those files without an owned worktree,

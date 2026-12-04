@@ -5,6 +5,8 @@ const zh = {
   title: '子 Agent 并行度',
   pill: '并行度',
   toggle: '启用并行度提示',
+  restrictWrites: '启用写入限制',
+  restrictWritesNote: '仅控制 Auto Team；DSH 原生权限不变。',
   description: '设定提示中的并行子 Agent 数量范围，不限制原生调度。',
   lower: '下限',
   upper: '上限',
@@ -24,6 +26,9 @@ const en = {
   title: 'Subagent parallelism',
   pill: 'Parallelism',
   toggle: 'Enable parallelism guidance',
+  restrictWrites: 'Enable write restrictions',
+  restrictWritesNote:
+    'Controls Auto Team only. Native DSH permissions are unchanged.',
   description:
     'Set the suggested range for concurrent subagents. This does not limit native scheduling.',
   lower: 'Lower bound',

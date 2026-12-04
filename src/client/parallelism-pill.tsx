@@ -167,6 +167,20 @@ function Settings({
         />
         {translate('toggle')}
       </label>
+      <label className='atp-toggle'>
+        <input
+          type='checkbox'
+          role='switch'
+          checked={snapshot.restrictWrites}
+          disabled={saving}
+          onChange={(event) => {
+            // oxlint-disable-next-line eslint/no-void -- The hook surfaces bridge failures as state.
+            void save({ restrictWrites: event.currentTarget.checked })
+          }}
+        />
+        {translate('restrictWrites')}
+      </label>
+      <p className='atp-toggle-note'>{translate('restrictWritesNote')}</p>
       <Range
         bounds={draft ?? snapshot}
         running={snapshot.running}

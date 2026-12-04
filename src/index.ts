@@ -34,8 +34,8 @@ const Config: Schema<PluginConfig> = Schema.object({
  * state.
  */
 function apply(ctx: Context, config: PluginConfig): void {
-  installExecution(ctx)
-  installParallelism(ctx)
+  const restrictWrites = installParallelism(ctx)
+  installExecution(ctx, restrictWrites)
   ctx.logger.info(config.message)
 }
 
