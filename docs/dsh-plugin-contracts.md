@@ -12,7 +12,7 @@ operation and migration steps. None of these documents is a runtime test report.
 - `@oh-my-dsh/auto-team` is an ESM Cordis **function plugin** with a host entry and an optional Web client face.
   Its namespace exposes the named exports `name` (`auto-team`), `inject`,
   Schemastery `Config`, and `apply`. No default export: Loader can unwrap a
-  default instead of using the namespace. The host entry registers no custom tool or command. The Web face contributes to `conversation.composer.dock`; it does not replace the composer or its activity controls.
+  default instead of using the namespace. The host entry registers no custom tool or command. The Web face contributes to `conversation.session.header.actions`; it does not replace any native header actions.
 - The entry owns Loader assembly and fiber-scoped registrations. The execution
   policy owns the shared live decision for prompt and tool execution. DSH owns
   team membership and delegation, messages and progress, native goal state and
@@ -145,8 +145,9 @@ rather than deep-merging it. Keep credentials out of profile patches.
 
 ## Web parallelism advisory
 
-The optional Web client lives in the session-scoped `conversation.composer.dock`
-slot, after native activity and usage. The host registers an owner-only
+The optional Web client lives in the session-scoped `conversation.session.header.actions`
+slot, after native title-adjacent actions. Its non-modal popover uses the browser
+top layer to avoid the title row’s clipping and anchors to its invoking button. The host registers an owner-only
 pair of exact routes under `/api/auto-team/parallelism/` when the official
 Connection is available; headless profiles do not depend on it. Requests
 identify an exact live local root, with no fallback to the active session.

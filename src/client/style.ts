@@ -1,4 +1,4 @@
-/** Rules scoped to the client-owned statistics control and modal. */
+/** Rules scoped to the client-owned title action and anchored popover. */
 export const style = `
 .atp-anchor {
   display: inline-flex;
@@ -23,13 +23,16 @@ export const style = `
   white-space: nowrap;
   cursor: pointer;
 }
-.atp-pill:is(:hover, [aria-expanded='true']) {
+.atp-pill:hover, .atp-anchor:has(.atp-dialog:popover-open) .atp-pill {
   background: var(--dsw-alias-interactive-bg-hover, #363943);
   color: var(--dsw-alias-label-secondary, #d8dae0);
 }
 .atp-pill svg { flex: none; }
 .atp-pill-label { overflow: hidden; text-overflow: ellipsis; }
 .atp-dialog {
+  position: fixed;
+  inset: auto;
+  margin: 0;
   box-sizing: border-box;
   width: min(360px, calc(100vw - 24px));
   max-height: calc(100dvh - 24px);
@@ -47,7 +50,6 @@ export const style = `
   font-size: 13px;
   line-height: 1.5;
 }
-.atp-dialog::backdrop { background: rgb(0 0 0 / .32); }
 .atp-body { padding: 16px; }
 .atp-heading { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .atp-close { border: 0; border-radius: var(--dsw-radius-sm, 6px); background: transparent; color: inherit; font: inherit; cursor: pointer; }

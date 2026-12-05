@@ -77,7 +77,7 @@ install to a live profile or imply that a new version is available on npm.
 
 ## Parallelism in Web
 
-In a local root session, select **Parallelism** at the end of the composer dock.
+In a local root session, select **Parallelism** at the end of the title-row actions. The popover opens next to the button; click outside it or press Escape to dismiss it.
 The circle shows the current number of running subagents; the two handles set
 an inclusive lower and upper bound from 0 to 8. The display shows the actual
 count even when it exceeds the scale. The switch defaults to off independently

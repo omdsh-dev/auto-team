@@ -4,17 +4,18 @@ import type {
   PropsRuntime,
 } from '@deepseek-ai/dsh-client-ui-slots'
 import type { JSX } from 'react'
-import { useId, useRef, useState } from 'react'
+import { useId, useState } from 'react'
 
 import type { LOCALE } from './locales.ts'
 import type { Bounds, ParallelismBridge } from './parallelism.ts'
 import { MAX_AGENTS, MIN_AGENTS } from './parallelism.ts'
 import { style } from './style.ts'
+import { useAnchoredPopover } from './use-anchored-popover.ts'
 import type { ParallelismState } from './use-parallelism.ts'
 import { useParallelism } from './use-parallelism.ts'
 
 type Translate = PropsLocale<typeof LOCALE>['t']
-type DockProps = PropsRuntime<'conversation.composer.dock'>
+type HeaderProps = PropsRuntime<'conversation.session.header.actions'>
   & PropsLocale<typeof LOCALE> & {
     bridge: ParallelismBridge
     useGeneration: (
@@ -217,24 +218,19 @@ function RootPill({
   translate: Translate
 }): JSX.Element {
   const state = useParallelism(bridge)
-  const [open, setOpen] = useState(false)
-  const dialog = useRef<HTMLDialogElement>(null)
-  const button = useRef<HTMLButtonElement>(null)
-  const title = useId()
+  const { open, panel, trigger } = useAnchoredPopover()
+  const popup = useId()
+  const title = `${popup}-title`
   const snapshot = state.reading
   return (
-    <span className='atp-anchor' data-composer-stat='auto-team.parallelism'>
+    <span className='atp-anchor' data-header-action='auto-team.parallelism'>
       <style>{style}</style>
       <button
-        ref={button}
+        ref={trigger}
         type='button'
         className='atp-pill'
         aria-haspopup='dialog'
-        aria-expanded={open}
-        onClick={() => {
-          dialog.current?.showModal()
-          setOpen(true)
-        }}
+        popoverTarget={popup}
       >
         <BranchIcon />
         <span className='atp-pill-label'>
@@ -243,19 +239,13 @@ function RootPill({
             && ` · ${String(snapshot.value.running)}`}
         </span>
       </button>
-      <dialog
-        ref={dialog}
+      <div
+        ref={panel}
+        id={popup}
         className='atp-dialog'
+        popover='auto'
+        role='dialog'
         aria-labelledby={title}
-        onClick={(event) => {
-          if (event.target === event.currentTarget) {
-            event.currentTarget.close()
-          }
-        }}
-        onClose={() => {
-          setOpen(false)
-          button.current?.focus()
-        }}
       >
         <div className='atp-body'>
           <div className='atp-heading'>
@@ -266,9 +256,8 @@ function RootPill({
               type='button'
               className='atp-close'
               aria-label={translate('close')}
-              onClick={() => {
-                dialog.current?.close()
-              }}
+              popoverTarget={popup}
+              popoverTargetAction='hide'
             >
               ×
             </button>
@@ -276,7 +265,7 @@ function RootPill({
           <p className='atp-description'>{translate('description')}</p>
           {open && <Settings readState={state} translate={translate} />}
         </div>
-      </dialog>
+      </div>
     </span>
   )
 }
@@ -291,7 +280,7 @@ function ParallelismPill({
   t: translate,
   useGeneration,
   useSession,
-}: DockProps): JSX.Element | undefined {
+}: HeaderProps): JSX.Element | undefined {
   const generation = useGeneration((value) => value)
   const available = useSession(
     (state: SessionSnapshot) =>

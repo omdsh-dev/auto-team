@@ -27,9 +27,9 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
 /** Browser function-plugin metadata. */
 const name = 'auto-team'
 const inject = ['connection', 'locale', 'sessions', 'slots']
-const DOCK_ORDER = 2
+const HEADER_ORDER = 1000
 
-/** Append a client-owned entry after the native activity and usage pills. */
+/** Append a client-owned entry after the native title-adjacent actions. */
 function apply(ctx: Context): void {
   const locale: LocaleRuntime = ctx.locale
   const slots: SlotRegistry = ctx.slots
@@ -51,12 +51,12 @@ function apply(ctx: Context): void {
     subscribe: (listener: () => void): (() => void) =>
       connection.generation.subscribe(listener),
   }
-  slots.inject('conversation.composer.dock', () =>
+  slots.inject('conversation.session.header.actions', () =>
     slots.register(
       {
-        name: 'conversation.composer.dock',
+        name: 'conversation.session.header.actions',
         id: 'auto-team.parallelism',
-        order: DOCK_ORDER,
+        order: HEADER_ORDER,
         locale: LOCALE,
         inject: (
           sessionId: SessionStandardProps['sessionId'],
