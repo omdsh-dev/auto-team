@@ -19,7 +19,7 @@ const minParallelism = 0
 const maxParallelism = 8
 const defaults: ParallelismSettings = {
   enabled: false,
-  restrictWrites: true,
+  restrictWrites: false,
   lower: minParallelism,
   upper: maxParallelism,
 }
@@ -192,7 +192,7 @@ export function installParallelism(ctx: Context): (root: Agent) => boolean {
     try {
       return settings.get(agent)
     } catch {
-      // Fall back to default-on write restrictions if the store cannot be read.
+      // Use session defaults if the store cannot be read.
       return defaults
     }
   }

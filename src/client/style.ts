@@ -57,46 +57,38 @@ export const style = `
 .atp-toggle:has(+ .atp-toggle), .atp-toggle:has(+ .atp-toggle-note) { margin-bottom: 6px; }
 .atp-toggle-note { margin: 0 0 14px; color: var(--dsw-alias-label-tertiary, #b1b4bf); }
 .atp-bounds, .atp-scale { display: flex; justify-content: space-between; }
-.atp-slider { position: relative; height: 44px; direction: ltr; }
+.atp-slider { position: relative; height: 32px; direction: ltr; }
 .atp-track {
   position: absolute;
-  inset: 30px 8px auto;
+  inset: 14px 8px auto;
   height: 4px;
   border-radius: 99px;
   background: var(--dsw-alias-separator-primary, #666a77);
 }
 .atp-selection { position: absolute; inset-block: 0; background: var(--atp-accent); }
-/* A numeric pin points to the rail without covering either range thumb. */
+/* Keep the read-only marker on the rail and let pointer events reach the thumbs. */
 .atp-now {
   position: absolute;
-  bottom: calc(100% + 5px);
-  transform: translateX(-50%);
+  top: 50%;
+  z-index: 2;
+  transform: translate(-50%, -50%);
   display: grid;
   place-items: center;
-  min-width: 16px;
-  height: 16px;
   box-sizing: border-box;
-  padding-inline: 3px;
-  border-radius: 99px;
-  background: var(--dsw-alias-label-primary, #f2f3f5);
-  color: var(--dsw-specific-menu, #25272c);
+  width: 18px;
+  height: 18px;
+  border: 1px solid var(--dsw-alias-label-primary, #f2f3f5);
+  border-radius: 50%;
+  background: var(--dsw-specific-menu, #25272c);
+  color: var(--dsw-alias-label-primary, #f2f3f5);
   font: 600 10px/1 sans-serif;
   font-variant-numeric: tabular-nums;
   pointer-events: none;
 }
-.atp-now::after {
-  content: '';
-  position: absolute;
-  top: 100%;
-  left: 50%;
-  transform: translateX(-50%);
-  border: 4px solid transparent;
-  border-top: 5px solid var(--dsw-alias-label-primary, #f2f3f5);
-}
 .atp-slider input {
   position: absolute;
   inset-inline: 0;
-  top: 20px;
+  top: 4px;
   appearance: none;
   width: 100%;
   height: 24px;
@@ -106,8 +98,8 @@ export const style = `
 }
 /* Overlapping bounds share one centered thumb with separately draggable halves. */
 .atp-slider[data-equal='true'] input { --atp-thumb-height: 6px; }
-.atp-slider[data-equal='true'] [data-thumb='lower'] { top: 17px; --atp-thumb-radius: 6px 6px 0 0; }
-.atp-slider[data-equal='true'] [data-thumb='upper'] { top: 23px; --atp-thumb-radius: 0 0 6px 6px; }
+.atp-slider[data-equal='true'] [data-thumb='lower'] { top: 1px; --atp-thumb-radius: 6px 6px 0 0; }
+.atp-slider[data-equal='true'] [data-thumb='upper'] { top: 7px; --atp-thumb-radius: 0 0 6px 6px; }
 .atp-slider input::-webkit-slider-thumb {
   appearance: none;
   width: 16px;

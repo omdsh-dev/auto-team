@@ -161,8 +161,8 @@ The live count follows the native Agent Registry and root relationship rather
 than the total number of agents shown by session history. Dragging previews the bounds locally; releasing the slider or adjusting it
 with the keyboard applies the bounds automatically. The separate prompt section uses the same
 native team/goal activation criteria as the execution feature and never runs a
-command. The same root settings hold a separate write-restriction switch, on by
-default. It gates the native tool guard and dispatch checks and removes the
+command. The same root settings hold a separate write-restriction switch, off by
+default. Previously saved preferences are preserved. It gates the native tool guard and dispatch checks and removes the
 corresponding mandatory prompt text when off; it never changes DSH permissions.
 
 ## Display metadata and icon

@@ -74,7 +74,7 @@ dsh --profile "<隔离 profile>" --dump-config
 ## 写入检查的范围
 
 同一个小窗中，「启用写入限制」位于「启用并行度提示」下方。这两个开关互不影响。
-写入限制对每个本地根会话默认开启；关闭后，该根及其子 Agent 不再受 Auto Team
+未保存过偏好的本地根会话默认关闭写入限制；关闭时，该根及其子 Agent 不受 Auto Team
 额外的写入限制，原生 DSH 权限和审批仍然生效。设置文件位于当前 DSH profile 的
 `auto-team/sessions/`，不会写进原生会话日志。没有 profile 的嵌入式宿主只保存在内存。
 

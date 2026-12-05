@@ -94,8 +94,8 @@ automatically delegate, cancel an agent, or delete Git resources.
 ## What the write checks cover
 
 In the same pop-up, **Enable write restrictions** appears below the parallelism
-switch. It defaults to on for each local root session and is independent of
-parallelism guidance. Turning it off removes only Auto Team’s write restrictions
+switch. It defaults to off for local root sessions without a saved preference
+and is independent of parallelism guidance. Turning it off removes only Auto Team’s write restrictions
 for that root and its subagents; native DSH permissions and approvals still apply.
 The switch is saved with the other per-session settings. Files live under
 `auto-team/sessions/` in the active DSH profile, separate from the native session
