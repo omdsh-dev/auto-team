@@ -53,7 +53,7 @@ function Range({
           {translate('upper')}: {bounds.upper}
         </span>
       </div>
-      <div className='atp-slider'>
+      <div className='atp-slider' data-equal={bounds.lower === bounds.upper}>
         <div className='atp-track' aria-hidden='true'>
           <span
             className='atp-selection'
@@ -155,6 +155,16 @@ function Settings({
   }
   return (
     <>
+      <Range
+        bounds={draft ?? snapshot}
+        running={snapshot.running}
+        translate={translate}
+        saving={saving}
+        onChange={setDraft}
+      />
+      <p className='atp-running' role='status'>
+        {translate('running', { count: snapshot.running })}
+      </p>
       <label className='atp-toggle'>
         <input
           type='checkbox'
@@ -182,16 +192,6 @@ function Settings({
         {translate('restrictWrites')}
       </label>
       <p className='atp-toggle-note'>{translate('restrictWritesNote')}</p>
-      <Range
-        bounds={draft ?? snapshot}
-        running={snapshot.running}
-        translate={translate}
-        saving={saving}
-        onChange={setDraft}
-      />
-      <p className='atp-running' role='status'>
-        {translate('running', { count: snapshot.running })}
-      </p>
       {failed && <p role='alert'>{translate('updateFailed')}</p>}
       <div className='atp-actions'>
         <button
@@ -230,6 +230,8 @@ function RootPill({
         type='button'
         className='atp-pill'
         aria-haspopup='dialog'
+        aria-expanded={open}
+        aria-controls={popup}
         popoverTarget={popup}
       >
         <BranchIcon />
@@ -248,20 +250,9 @@ function RootPill({
         aria-labelledby={title}
       >
         <div className='atp-body'>
-          <div className='atp-heading'>
-            <h2 id={title} className='atp-title'>
-              {translate('title')}
-            </h2>
-            <button
-              type='button'
-              className='atp-close'
-              aria-label={translate('close')}
-              popoverTarget={popup}
-              popoverTargetAction='hide'
-            >
-              ×
-            </button>
-          </div>
+          <h2 id={title} className='atp-title'>
+            {translate('title')}
+          </h2>
           <p className='atp-description'>{translate('description')}</p>
           {open && <Settings readState={state} translate={translate} />}
         </div>

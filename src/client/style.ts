@@ -3,7 +3,7 @@ export const style = `
 .atp-anchor {
   display: inline-flex;
   min-width: 0;
-  font-size: calc(var(--dsh-content-font-size-secondary, 13px) - 1px);
+  font-size: var(--dsh-content-font-size-secondary, 13px);
   line-height: calc(20px + var(--dsh-content-font-delta-secondary, 0px));
 }
 .atp-pill {
@@ -12,11 +12,11 @@ export const style = `
   gap: 6px;
   box-sizing: border-box;
   max-width: 100%;
-  padding: 1px 8px;
+  padding: 0;
   border: 0;
   border-radius: var(--dsw-radius-sm, 6px);
   background: transparent;
-  color: var(--dsw-alias-label-tertiary, #b1b4bf);
+  color: var(--dsw-alias-label-secondary, #d8dae0);
   font: inherit;
   font-variant-numeric: tabular-nums;
   line-height: inherit;
@@ -24,8 +24,7 @@ export const style = `
   cursor: pointer;
 }
 .atp-pill:hover, .atp-anchor:has(.atp-dialog:popover-open) .atp-pill {
-  background: var(--dsw-alias-interactive-bg-hover, #363943);
-  color: var(--dsw-alias-label-secondary, #d8dae0);
+  color: var(--dsw-alias-label-primary, #f2f3f5);
 }
 .atp-pill svg { flex: none; }
 .atp-pill-label { overflow: hidden; text-overflow: ellipsis; }
@@ -51,9 +50,6 @@ export const style = `
   line-height: 1.5;
 }
 .atp-body { padding: 16px; }
-.atp-heading { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-.atp-close { border: 0; border-radius: var(--dsw-radius-sm, 6px); background: transparent; color: inherit; font: inherit; cursor: pointer; }
-.atp-close:hover { background: var(--dsw-alias-interactive-bg-hover, #363943); }
 .atp-title { margin: 0; color: var(--dsw-alias-label-primary, #f2f3f5); font-size: 15px; }
 .atp-description { margin: 4px 0 12px; }
 .atp-toggle { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; cursor: pointer; }
@@ -81,7 +77,7 @@ export const style = `
 .atp-slider input {
   position: absolute;
   inset-inline: 0;
-  top: 6px;
+  top: 8px;
   appearance: none;
   width: 100%;
   height: 24px;
@@ -89,14 +85,16 @@ export const style = `
   background: transparent;
   pointer-events: none;
 }
-/* Separate thumb hit targets vertically, so both can be dragged even at an equal bound. */
-.atp-slider [data-thumb='upper'] { top: 18px; }
+/* Overlapping bounds share one centered thumb with separately draggable halves. */
+.atp-slider[data-equal='true'] input { --atp-thumb-height: 6px; }
+.atp-slider[data-equal='true'] [data-thumb='lower'] { top: 5px; --atp-thumb-radius: 6px 6px 0 0; }
+.atp-slider[data-equal='true'] [data-thumb='upper'] { top: 11px; --atp-thumb-radius: 0 0 6px 6px; }
 .atp-slider input::-webkit-slider-thumb {
   appearance: none;
   width: 16px;
-  height: 12px;
+  height: var(--atp-thumb-height, 12px);
   border: 1px solid currentColor;
-  border-radius: 6px;
+  border-radius: var(--atp-thumb-radius, 6px);
   background: var(--atp-accent);
   color: var(--dsw-alias-label-primary, #f2f3f5);
   pointer-events: auto;
@@ -105,9 +103,9 @@ export const style = `
 .atp-slider input::-moz-range-thumb {
   box-sizing: border-box;
   width: 16px;
-  height: 12px;
+  height: var(--atp-thumb-height, 12px);
   border: 1px solid currentColor;
-  border-radius: 6px;
+  border-radius: var(--atp-thumb-radius, 6px);
   background: var(--atp-accent);
   color: var(--dsw-alias-label-primary, #f2f3f5);
   pointer-events: auto;

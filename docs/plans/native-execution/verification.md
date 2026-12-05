@@ -10,6 +10,10 @@ Windows DSH `0.2.2-rc.5`：独立临时 Web profile 由官方管理器安装包�
 
 在隔离的 Windows DSH `0.2.2-rc.5` Web profile 中安装候选包并使用 Chromium 验证：按钮位于原生标题动作列表末端、不在输入区；弹窗左边与按钮对齐、间距 6px、非模态，Esc 可关闭。写入限制开关和上下限保存回归通过。此处不代表已更新实际用户 profile。
 
+## 后续功能：标题栏悬停与滑块布局
+
+隔离 Chromium 对比：旧候选在悬停、关闭叉、两个滑块与轨道同高、开关在滑块下方四项断言失败；新候选四项通过。另验证鼠标从锚点移入小窗不会关闭、移出自动关闭、点击可固定、窗外点击及 Esc 可关闭、写入限制开关切换与设为 1/7 后重开保持。未更新用户 profile。
+
 ## 后续规则：指导文件不受写入检查约束
 
 以当前会话工作目录为准，顶层 `AGENTS.md` 和 `.agents/` 下的文件不受 Auto Team 检查；官方链接检出存放区 `.agents/worktrees/` 不豁免。Windows rc.5 隔离 profile `instructions` 实测：Lead 可以原生写入和编辑指导文件，Worker 未建树前也可以；普通文件、嵌套的同名文件、`.agents/worktrees/` 和越界 junction 仍被拒绝；两个 Worker 创建自有工作树后正常写入和编辑。实测日志位于本机临时目录 `%LOCALAPPDATA%/Temp/dsh-autoteam-instructions-218b61`，`instructions01.stdout` 返回 `NATIVE_ACCEPTANCE_OK enforced f11`（退出 0）。下述 round3 记录是重写的历史基线，不含此后续例外。

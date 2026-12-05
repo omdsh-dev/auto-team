@@ -17,7 +17,6 @@ const zh = {
   updateFailed: '保存失败，请重试。',
   saving: '正在保存…',
   apply: '保存范围',
-  close: '关闭',
 }
 
 type ParallelismKey = keyof typeof zh
@@ -40,7 +39,6 @@ const en = {
   updateFailed: 'Could not save. Please try again.',
   saving: 'Saving…',
   apply: 'Save range',
-  close: 'Close',
 } satisfies Record<ParallelismKey, string>
 
 export { LOCALE, en, zh, type ParallelismKey }
