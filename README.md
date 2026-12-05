@@ -78,7 +78,7 @@ install to a live profile or imply that a new version is available on npm.
 ## Parallelism in Web
 
 In a local root session, select **Parallelism** at the end of the title-row actions. Hover to preview the popover next to the button, or click to keep it open. Click outside it or press Escape to dismiss it.
-The circle shows the current number of running subagents; the two handles set
+The number on the slider track shows how many subagents are running; the two handles set
 an inclusive lower and upper bound from 0 to 8. The display shows the actual
 count even when it exceeds the scale. The switch defaults to off independently
 for each session, and the settings reset when the plugin or host restarts.

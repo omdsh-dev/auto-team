@@ -54,7 +54,7 @@ function Range({
         </span>
       </div>
       <div className='atp-slider' data-equal={bounds.lower === bounds.upper}>
-        <div className='atp-track' aria-hidden='true'>
+        <div className='atp-track'>
           <span
             className='atp-selection'
             style={{
@@ -62,9 +62,13 @@ function Range({
               right: `calc(100% - ${position(bounds.upper)})`,
             }}
           />
-          <span className='atp-now' style={{ left: position(running) }}>
-            O
-          </span>
+          <output
+            className='atp-now'
+            aria-label={translate('running')}
+            style={{ left: position(running) }}
+          >
+            {running}
+          </output>
         </div>
         <input
           type='range'
@@ -162,9 +166,6 @@ function Settings({
         saving={saving}
         onChange={setDraft}
       />
-      <p className='atp-running' role='status'>
-        {translate('running', { count: snapshot.running })}
-      </p>
       <label className='atp-toggle'>
         <input
           type='checkbox'
