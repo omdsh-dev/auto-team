@@ -85,8 +85,9 @@ count even when it exceeds the scale. The switch defaults to off independently
 for each session. In a DSH profile, settings are restored when the same session
 is reopened, even after a host restart.
 
-When enabled and native Agent Teams and a goal are both active, the Lead gets a
-prompt below the lower bound to delegate more independent work, or above the
+When enabled and native Agent Teams and a goal are both active, Auto Team checks
+parallelism when the Lead’s `wait_agent`, `read`, `write`, or `edit` returns.
+The tool result carries a reminder below the lower bound to delegate more independent work, or above the
 upper bound to review completed worktrees and branches that can be cleaned up
 safely. Equality and in-range counts cause no extra prompt. The control does not
 automatically delegate, cancel an agent, or delete Git resources.

@@ -183,7 +183,12 @@ function parseStoredSettings(data: unknown): ParallelismSettings | undefined {
   return settingsPatch(data, defaults)
 }
 
-/** Register the root-only advisory and the optional native browser RPC channel. */
+const advisoryTools = new Set(['wait_agent', 'read', 'write', 'edit'])
+
+/**
+ * Register the root-only tool advisory and the optional native browser RPC
+ * channel.
+ */
 export function installParallelism(ctx: Context): (root: Agent) => boolean {
   const profile: unknown = ctx.get('profileContext')
   const directory = profileSettingsDirectory(profile)
@@ -196,18 +201,30 @@ export function installParallelism(ctx: Context): (root: Agent) => boolean {
       return defaults
     }
   }
-  ctx.effect(() =>
-    ctx.systemPrompt.section({
-      name: 'auto-team:parallelism',
-      order: ctx.systemPrompt.getSectionOrder('TEAM_POLICY'),
-      text: ({ agent }) => {
-        if (agent === undefined) {
-          return ''
-        }
-        return leadHint(ctx, agent, safeSettings(agent))
-      },
-    }),
-  )
+  ctx.on('tools/post-execute', async (exec, result, proceed) => {
+    const decision = await proceed()
+    const { agent, name, signal } = exec
+    if (
+      decision.kind !== 'accept'
+      || 'value' in decision
+      || signal.aborted
+      || agent === undefined
+      || !advisoryTools.has(name)
+    ) {
+      return decision
+    }
+    const text = leadHint(ctx, agent, safeSettings(agent))
+    if (text === '') {
+      return decision
+    }
+    return {
+      ...decision,
+      content: [
+        ...(decision.content ?? result.content),
+        { type: 'text', text },
+      ],
+    }
+  })
 
   const dispatch = (
     endpoint: string,
