@@ -134,16 +134,4 @@ export const style = `
 .atp-slider input:focus-visible::-webkit-slider-thumb { outline: 2px solid currentColor; outline-offset: 2px; }
 .atp-slider input:focus-visible::-moz-range-thumb { outline: 2px solid currentColor; outline-offset: 2px; }
 .atp-scale { margin-bottom: 12px; color: var(--dsw-alias-label-tertiary, #b1b4bf); }
-.atp-actions { display: flex; justify-content: flex-end; gap: 8px; }
-.atp-actions button {
-  padding: 4px 10px;
-  border: 1px solid var(--dsw-alias-border-l1, #666a77);
-  border-radius: var(--dsw-radius-sm, 6px);
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-}
-.atp-actions .atp-apply:not(:disabled) { border-color: var(--atp-accent); }
-.atp-actions button:disabled { opacity: .55; cursor: default; }
 `

@@ -2,6 +2,11 @@ import type { Context } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import type { ConnectionRpcResult } from '@deepseek-ai/dsh-client-connection'
 
+import {
+  createSettingsStore,
+  profileSettingsDirectory,
+} from './parallelism-storage.ts'
+
 type ParallelismSettings = Readonly<{
   enabled: boolean
   restrictWrites: boolean
@@ -128,11 +133,69 @@ const updateFields = new Set([
   'upper',
 ])
 
+function registerRoutes(
+  ctx: Context,
+  dispatch: (
+    endpoint: string,
+    payload: unknown,
+    signal: AbortSignal,
+  ) => ConnectionRpcResult<ParallelismSnapshot>,
+): void {
+  ctx.inject(['connection'], (web) => {
+    for (const endpoint of [getEndpoint, updateEndpoint]) {
+      // Exact routes share the native API's origin checks and owner-only admission.
+      web.connection.fetch.register({
+        path: `/api/${endpoint}`,
+        methods: ['POST'],
+        requestBody: 'buffered',
+        async fetch(request) {
+          const body: unknown = await request.json().catch(() => false)
+          if (
+            !isRecord(body)
+            || body.type !== 'client-request'
+            || body.method !== endpoint
+            || typeof body.rpcId !== 'string'
+          ) {
+            return new Response('Invalid request', { status: 400 })
+          }
+          const result = dispatch(endpoint, body.payload, request.signal)
+          return Response.json({
+            type: 'server-response',
+            rpcId: body.rpcId,
+            result,
+          })
+        },
+      })
+    }
+  })
+}
+
+function parseStoredSettings(data: unknown): ParallelismSettings | undefined {
+  if (
+    !isRecord(data)
+    || typeof data.enabled !== 'boolean'
+    || typeof data.restrictWrites !== 'boolean'
+    || !isBound(data.lower)
+    || !isBound(data.upper)
+  ) {
+    return undefined
+  }
+  return settingsPatch(data, defaults)
+}
+
 /** Register the root-only advisory and the optional native browser RPC channel. */
 export function installParallelism(ctx: Context): (root: Agent) => boolean {
-  // Weak Session keys isolate roots and forks without keeping dead sessions alive.
-  // Unload/restart resets the settings; they are not written into native state.
-  const settings = new WeakMap<Agent['session'], ParallelismSettings>()
+  const profile: unknown = ctx.get('profileContext')
+  const directory = profileSettingsDirectory(profile)
+  const settings = createSettingsStore(directory, defaults, parseStoredSettings)
+  function safeSettings(agent: Agent): ParallelismSettings {
+    try {
+      return settings.get(agent)
+    } catch {
+      // Fall back to default-on write restrictions if the store cannot be read.
+      return defaults
+    }
+  }
   ctx.effect(() =>
     ctx.systemPrompt.section({
       name: 'auto-team:parallelism',
@@ -141,7 +204,7 @@ export function installParallelism(ctx: Context): (root: Agent) => boolean {
         if (agent === undefined) {
           return ''
         }
-        return leadHint(ctx, agent, settings.get(agent.session) ?? defaults)
+        return leadHint(ctx, agent, safeSettings(agent))
       },
     }),
   )
@@ -184,9 +247,12 @@ export function installParallelism(ctx: Context): (root: Agent) => boolean {
         'The requested session is not a live local root.',
       )
     }
-    let next = settings.get(root.session) ?? defaults
-    const running = runningIn(ctx, root)
-    if (update) {
+    try {
+      let next = settings.get(root)
+      const running = runningIn(ctx, root)
+      if (!update) {
+        return { ok: true, value: { ...next, running } }
+      }
       const patch = settingsPatch(payload, next)
       if (patch === undefined) {
         return failure(
@@ -194,38 +260,24 @@ export function installParallelism(ctx: Context): (root: Agent) => boolean {
           'Expected boolean switches and ordered integer bounds from 0 to 8.',
         )
       }
-      settings.set(root.session, patch)
-      next = patch
+      if (
+        patch.enabled !== next.enabled
+        || patch.restrictWrites !== next.restrictWrites
+        || patch.lower !== next.lower
+        || patch.upper !== next.upper
+      ) {
+        settings.set(root, patch)
+        next = patch
+      }
+      return { ok: true, value: { ...next, running } }
+    } catch {
+      return failure(
+        'auto-team/settings-storage',
+        'Could not read or save session settings.',
+      )
     }
-    return { ok: true, value: { ...next, running } }
   }
 
-  ctx.inject(['connection'], (web) => {
-    for (const endpoint of [getEndpoint, updateEndpoint]) {
-      // Exact routes share the native API's origin checks and owner-only admission.
-      web.connection.fetch.register({
-        path: `/api/${endpoint}`,
-        methods: ['POST'],
-        requestBody: 'buffered',
-        async fetch(request) {
-          const body: unknown = await request.json().catch(() => false)
-          if (
-            !isRecord(body)
-            || body.type !== 'client-request'
-            || body.method !== endpoint
-            || typeof body.rpcId !== 'string'
-          ) {
-            return new Response('Invalid request', { status: 400 })
-          }
-          const result = dispatch(endpoint, body.payload, request.signal)
-          return Response.json({
-            type: 'server-response',
-            rpcId: body.rpcId,
-            result,
-          })
-        },
-      })
-    }
-  })
-  return (root) => (settings.get(root.session) ?? defaults).restrictWrites
+  registerRoutes(ctx, dispatch)
+  return (root) => safeSettings(root).restrictWrites
 }

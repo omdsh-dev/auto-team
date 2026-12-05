@@ -152,10 +152,14 @@ pair of exact routes under `/api/auto-team/parallelism/` when the official
 Connection is available; headless profiles do not depend on it. Requests
 identify an exact live local root, with no fallback to the active session.
 
-Settings are in-memory per root session: off, lower 0 and upper 8 by default.
+Settings default to off, lower 0 and upper 8 per root session. The optional
+public `profileContext.dir` locates a plugin-owned `auto-team/sessions/`
+sidecar directory. Each hashed root session ID has its own atomically updated
+file; no native log or model surface is modified. Without a profile directory
+the store is in memory. A new root or fork starts with defaults.
 The live count follows the native Agent Registry and root relationship rather
-than the total number of agents shown by session history. Draft bounds only
-change host settings when applied. The separate prompt section uses the same
+than the total number of agents shown by session history. Dragging previews the bounds locally; releasing the slider or adjusting it
+with the keyboard applies the bounds automatically. The separate prompt section uses the same
 native team/goal activation criteria as the execution feature and never runs a
 command. The same root settings hold a separate write-restriction switch, on by
 default. It gates the native tool guard and dispatch checks and removes the

@@ -79,9 +79,11 @@ install to a live profile or imply that a new version is available on npm.
 
 In a local root session, select **Parallelism** at the end of the title-row actions. Hover to preview the popover next to the button, or click to keep it open. Click outside it or press Escape to dismiss it.
 The number on the slider track shows how many subagents are running; the two handles set
-an inclusive lower and upper bound from 0 to 8. The display shows the actual
+an inclusive lower and upper bound from 0 to 8. Changes apply automatically on
+drag release or keyboard adjustment. The display shows the actual
 count even when it exceeds the scale. The switch defaults to off independently
-for each session, and the settings reset when the plugin or host restarts.
+for each session. In a DSH profile, settings are restored when the same session
+is reopened, even after a host restart.
 
 When enabled and native Agent Teams and a goal are both active, the Lead gets a
 prompt below the lower bound to delegate more independent work, or above the
@@ -95,7 +97,9 @@ In the same pop-up, **Enable write restrictions** appears below the parallelism
 switch. It defaults to on for each local root session and is independent of
 parallelism guidance. Turning it off removes only Auto Team’s write restrictions
 for that root and its subagents; native DSH permissions and approvals still apply.
-Reloading the plugin or restarting the host restores the default.
+The switch is saved with the other per-session settings. Files live under
+`auto-team/sessions/` in the active DSH profile, separate from the native session
+log. An embedded host without a DSH profile keeps settings in memory only.
 
 The current session's working directory has two exceptions: its top-level
 `AGENTS.md` and files under `.agents/`. Both the Lead and execution agents

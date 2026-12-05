@@ -14,6 +14,10 @@ Windows DSH `0.2.2-rc.5`：独立临时 Web profile 由官方管理器安装包�
 
 隔离 Chromium 对比：旧候选在悬停、关闭叉、两个滑块与轨道同高、开关在滑块下方四项断言失败；新候选四项通过。另验证鼠标从锚点移入小窗不会关闭、移出自动关闭、点击可固定、窗外点击及 Esc 可关闭、写入限制开关切换与设为 1/7 后重开保持。未更新用户 profile。
 
+## 后续功能：根会话设置自动应用与重启恢复
+
+隔离 Windows DSH Web：移除确认按钮后，键盘改为 1–7，再打开小窗仍为 1–7。结束宿主与浏览器，用同一 profile 重新启动并通过原生接口继续同一会话，设置接口返回 `enabled: true, restrictWrites: true, lower: 1, upper: 7, running: 0`。自动化测试覆盖新存储实例读取同一根 ID 和新 fork ID 使用默认值。原生会话日志不作为插件设置存储。
+
 ## 后续规则：指导文件不受写入检查约束
 
 以当前会话工作目录为准，顶层 `AGENTS.md` 和 `.agents/` 下的文件不受 Auto Team 检查；官方链接检出存放区 `.agents/worktrees/` 不豁免。Windows rc.5 隔离 profile `instructions` 实测：Lead 可以原生写入和编辑指导文件，Worker 未建树前也可以；普通文件、嵌套的同名文件、`.agents/worktrees/` 和越界 junction 仍被拒绝；两个 Worker 创建自有工作树后正常写入和编辑。实测日志位于本机临时目录 `%LOCALAPPDATA%/Temp/dsh-autoteam-instructions-218b61`，`instructions01.stdout` 返回 `NATIVE_ACCEPTANCE_OK enforced f11`（退出 0）。下述 round3 记录是重写的历史基线，不含此后续例外。

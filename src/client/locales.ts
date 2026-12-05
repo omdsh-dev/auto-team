@@ -15,8 +15,6 @@ const zh = {
   loading: '正在读取会话的并行度…',
   unavailable: '当前会话的并行度暂不可用。',
   updateFailed: '保存失败，请重试。',
-  saving: '正在保存…',
-  apply: '保存范围',
 }
 
 type ParallelismKey = keyof typeof zh
@@ -37,8 +35,6 @@ const en = {
   loading: 'Reading session parallelism…',
   unavailable: 'Parallelism is unavailable for this session.',
   updateFailed: 'Could not save. Please try again.',
-  saving: 'Saving…',
-  apply: 'Save range',
 } satisfies Record<ParallelismKey, string>
 
 export { LOCALE, en, zh, type ParallelismKey }

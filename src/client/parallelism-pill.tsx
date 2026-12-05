@@ -4,7 +4,7 @@ import type {
   PropsRuntime,
 } from '@deepseek-ai/dsh-client-ui-slots'
 import type { JSX } from 'react'
-import { useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 
 import type { LOCALE } from './locales.ts'
 import type { Bounds, ParallelismBridge } from './parallelism.ts'
@@ -36,13 +36,41 @@ function Range({
   translate,
   saving,
   onChange,
+  onCommit,
 }: {
   bounds: Bounds
   running: number
   translate: Translate
   saving: boolean
   onChange: (bounds: Bounds) => void
+  onCommit: (bounds: Bounds) => void
 }): JSX.Element {
+  const slider = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const element = slider.current
+    function commit(event: Event): void {
+      const input = event.target
+      if (!(input instanceof HTMLInputElement)) {
+        return
+      }
+      if (input.dataset.thumb === 'lower') {
+        onCommit({
+          lower: Math.min(input.valueAsNumber, bounds.upper),
+          upper: bounds.upper,
+        })
+      } else if (input.dataset.thumb === 'upper') {
+        onCommit({
+          lower: bounds.lower,
+          upper: Math.max(input.valueAsNumber, bounds.lower),
+        })
+      }
+    }
+    // React onChange previews each input event; native change commits on release or keyboard edits.
+    element?.addEventListener('change', commit)
+    return (): void => {
+      element?.removeEventListener('change', commit)
+    }
+  }, [bounds.lower, bounds.upper, onCommit])
   return (
     <div role='group' aria-label={translate('range')}>
       <div className='atp-bounds'>
@@ -53,7 +81,11 @@ function Range({
           {translate('upper')}: {bounds.upper}
         </span>
       </div>
-      <div className='atp-slider' data-equal={bounds.lower === bounds.upper}>
+      <div
+        ref={slider}
+        className='atp-slider'
+        data-equal={bounds.lower === bounds.upper}
+      >
         <div className='atp-track'>
           <span
             className='atp-selection'
@@ -144,18 +176,14 @@ function Settings({
   if (reading.status !== 'ready') {
     return <p role='status'>{translate('unavailable')}</p>
   }
-  async function applyBounds(): Promise<void> {
-    if (draft !== undefined && (await save(draft))) {
-      setDraft(undefined)
-    }
-  }
   const snapshot = reading.value
-  const dirty =
-    draft !== undefined
-    && (draft.lower !== snapshot.lower || draft.upper !== snapshot.upper)
-  let submitLabel = translate('apply')
-  if (saving) {
-    submitLabel = translate('saving')
+  async function applyBounds(bounds: Bounds): Promise<void> {
+    if (bounds.lower === snapshot.lower && bounds.upper === snapshot.upper) {
+      setDraft(undefined)
+      return
+    }
+    await save(bounds)
+    setDraft(undefined)
   }
   return (
     <>
@@ -165,6 +193,10 @@ function Settings({
         translate={translate}
         saving={saving}
         onChange={setDraft}
+        onCommit={(bounds) => {
+          // oxlint-disable-next-line eslint/no-void -- The hook surfaces bridge failures as state.
+          void applyBounds(bounds)
+        }}
       />
       <label className='atp-toggle'>
         <input
@@ -194,19 +226,6 @@ function Settings({
       </label>
       <p className='atp-toggle-note'>{translate('restrictWritesNote')}</p>
       {failed && <p role='alert'>{translate('updateFailed')}</p>}
-      <div className='atp-actions'>
-        <button
-          type='button'
-          className='atp-apply'
-          disabled={!dirty || saving}
-          onClick={() => {
-            // oxlint-disable-next-line eslint/no-void -- The hook surfaces bridge failures as state.
-            void applyBounds()
-          }}
-        >
-          {submitLabel}
-        </button>
-      </div>
     </>
   )
 }
