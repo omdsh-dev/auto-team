@@ -85,12 +85,13 @@ count even when it exceeds the scale. The switch defaults to off independently
 for each session. In a DSH profile, settings are restored when the same session
 is reopened, even after a host restart.
 
-When enabled and native Agent Teams and a goal are both active, Auto Team checks
-parallelism when the Lead’s `wait_agent`, `read`, `write`, or `edit` returns.
-The tool result carries a reminder below the lower bound to delegate more independent work, or above the
-upper bound to review completed worktrees and branches that can be cleaned up
-safely. Equality and in-range counts cause no extra prompt. The control does not
-automatically delegate, cancel an agent, or delete Git resources.
+With the advisory enabled, native Agent Teams on, and a goal active, Auto Team
+checks while the Lead’s `wait_agent` is running. If advice becomes applicable,
+it ends the wait without waiting for the timeout. It also checks after successful
+`read`, `write`, and `edit` calls
+and after a successful wait. Advice enters the next model context through the
+DSH context injector, not the tool result. It does not disclose the bounds or
+automatically delegate, stop an agent, or delete Git resources.
 
 ## What the write checks cover
 

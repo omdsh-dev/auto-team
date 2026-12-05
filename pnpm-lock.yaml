@@ -56,6 +56,9 @@ importers:
       '@deepseek-ai/dsh-goal':
         specifier: 0.2.2-rc.5
         version: 0.2.2-rc.5(8ecc897d8140df7e976eb4cb1ca4579a)
+      '@deepseek-ai/dsh-llm':
+        specifier: 0.2.2-rc.5
+        version: 0.2.2-rc.5(@deepseek-ai/cordis@4.1.0)
       '@deepseek-ai/dsh-session':
         specifier: 0.2.2-rc.5
         version: 0.2.2-rc.5(@deepseek-ai/cordis@4.1.0)

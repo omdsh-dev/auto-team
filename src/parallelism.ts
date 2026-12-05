@@ -1,11 +1,18 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import type { ConnectionRpcResult } from '@deepseek-ai/dsh-client-connection'
+import { createUserMessage } from '@deepseek-ai/dsh-llm/message'
 
 import {
   createSettingsStore,
   profileSettingsDirectory,
 } from './parallelism-storage.ts'
+
+declare module '@deepseek-ai/dsh-llm/message' {
+  interface MessageSourceMap {
+    'auto-team': { readonly kind: 'auto-team' }
+  }
+}
 
 type ParallelismSettings = Readonly<{
   enabled: boolean
@@ -66,14 +73,14 @@ function leadHint(
   const running = runningIn(ctx, root)
   if (running < settings.lower) {
     return [
-      `Auto Team parallelism: ${running} running local subagents, below the lower bound.`,
+      `Auto Team parallelism: ${running} local subagents are running.`,
       'If independent work can be split safely, consider delegating it to additional local subagents',
       'through the native team workflow, within host limits and approvals. Do not force parallelism.',
     ].join(' ')
   }
   if (running > settings.upper) {
     return [
-      `Auto Team parallelism: ${running} running local subagents, above the upper bound.`,
+      `Auto Team parallelism: ${running} local subagents are running.`,
       'Let active work continue; do not stop, rush, or archive active tasks.',
       'Review only already completed worktrees and branches for safe cleanup. First verify that no processes use them',
       'and that no uncommitted, untracked, ignored, or unintegrated work would be lost. Retain anything uncertain',
@@ -183,12 +190,76 @@ function parseStoredSettings(data: unknown): ParallelismSettings | undefined {
   return settingsPatch(data, defaults)
 }
 
-const advisoryTools = new Set(['wait_agent', 'read', 'write', 'edit'])
+const waitTool = 'wait_agent'
+const advisoryTools = new Set([waitTool, 'read', 'write', 'edit'])
 
-/**
- * Register the root-only tool advisory and the optional native browser RPC
- * channel.
- */
+const waitCheckIntervalMs = 100
+
+function registerToolAdvisories(
+  ctx: Context,
+  settingsFor: (agent: Agent) => ParallelismSettings,
+): void {
+  function injectAdvisory(agent: Agent): boolean {
+    const text = leadHint(ctx, agent, settingsFor(agent))
+    if (text === '') {
+      return false
+    }
+    agent.inject(
+      createUserMessage({
+        source: { kind: 'auto-team' },
+        content: [{ type: 'text', text }],
+      }),
+    )
+    return true
+  }
+
+  ctx.on('tools/execute', async (exec, proceed) => {
+    if (exec.name !== waitTool || exec.agent === undefined) {
+      return proceed()
+    }
+    const { agent, signal } = exec
+    if (signal.aborted || rootOf(ctx, agent) !== agent) {
+      return proceed()
+    }
+    const controller = new AbortController()
+    exec.signal = AbortSignal.any([signal, controller.signal])
+    const timer = setInterval(() => {
+      if (
+        !signal.aborted
+        && !controller.signal.aborted
+        && injectAdvisory(agent)
+      ) {
+        controller.abort()
+      }
+    }, waitCheckIntervalMs)
+    try {
+      const result = await proceed()
+      if (!result.isError && !signal.aborted && !controller.signal.aborted) {
+        injectAdvisory(agent)
+      }
+      return result
+    } finally {
+      clearInterval(timer)
+      exec.signal = signal
+    }
+  })
+
+  ctx.on('tools/post-execute', async (exec, result, proceed) => {
+    const decision = await proceed()
+    const { agent, name, signal } = exec
+    if (
+      decision.kind === 'accept'
+      && !result.isError
+      && !signal.aborted
+      && agent !== undefined
+      && advisoryTools.has(name)
+      && name !== waitTool
+    ) {
+      injectAdvisory(agent)
+    }
+    return decision
+  })
+}
 export function installParallelism(ctx: Context): (root: Agent) => boolean {
   const profile: unknown = ctx.get('profileContext')
   const directory = profileSettingsDirectory(profile)
@@ -201,30 +272,7 @@ export function installParallelism(ctx: Context): (root: Agent) => boolean {
       return defaults
     }
   }
-  ctx.on('tools/post-execute', async (exec, result, proceed) => {
-    const decision = await proceed()
-    const { agent, name, signal } = exec
-    if (
-      decision.kind !== 'accept'
-      || 'value' in decision
-      || signal.aborted
-      || agent === undefined
-      || !advisoryTools.has(name)
-    ) {
-      return decision
-    }
-    const text = leadHint(ctx, agent, safeSettings(agent))
-    if (text === '') {
-      return decision
-    }
-    return {
-      ...decision,
-      content: [
-        ...(decision.content ?? result.content),
-        { type: 'text', text },
-      ],
-    }
-  })
+  registerToolAdvisories(ctx, safeSettings)
 
   const dispatch = (
     endpoint: string,

@@ -159,10 +159,12 @@ file; no native log or model surface is modified. Without a profile directory
 the store is in memory. A new root or fork starts with defaults.
 The live count follows the native Agent Registry and root relationship rather
 than the total number of agents shown by session history. Dragging previews the bounds locally; releasing the slider or adjusting it
-with the keyboard applies the bounds automatically. `tools/post-execute` appends
-advisory text only to the Lead’s `wait_agent`, `read`, `write`, and `edit` results,
-using the same native team/goal activation criteria as the execution feature.
-It does not change permissions, replace native outputs, or run a command. The same root settings hold a separate write-restriction switch, off by
+with the keyboard applies the bounds automatically. The public Agent `inject` API
+sends a neutral reminder into the next model context. During `wait_agent`, the
+dispatch wrapper checks for advice every 100 ms. If triggered, it aborts only
+the active wait through its composed signal. Natural successful completion also
+checks once, as do successful `read`, `write`, and `edit` calls. The reminder never discloses that
+bounds exist and never replaces native tool output. The same root settings hold a separate write-restriction switch, off by
 default. Previously saved preferences are preserved. It gates the native tool guard and dispatch checks and removes the
 corresponding mandatory prompt text when off; it never changes DSH permissions.
 
