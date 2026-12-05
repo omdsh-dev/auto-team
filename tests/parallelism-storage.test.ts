@@ -4,7 +4,7 @@ import path from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import { createSettingsStore } from '#src/parallelism-storage'
+import { createSettingsStore } from '#src/storage'
 
 describe('parallelism settings storage', () => {
   it('restores settings for the same session ID without sharing them with a fork', () => {

@@ -14,7 +14,7 @@ interface SessionIdentity {
 }
 
 /** Use the public profileContext.dir when hosted by the DSH profile launcher. */
-function profileSettingsDirectory(profile: unknown): string | undefined {
+function getAutoTeamSettingsDirectory(profile: unknown): string | undefined {
   if (
     typeof profile !== 'object'
     || profile === null
@@ -27,11 +27,11 @@ function profileSettingsDirectory(profile: unknown): string | undefined {
   return path.join(profile.dir, 'auto-team', 'sessions')
 }
 
-function missing(error: unknown): boolean {
+function isMissingFileError(error: unknown): boolean {
   return error instanceof Error && 'code' in error && error.code === 'ENOENT'
 }
 
-function filename(dir: string, id: string): string {
+function settingsFilePath(dir: string, id: string): string {
   const key = createHash('sha256').update(id).digest('hex')
   return path.join(dir, `${key}.json`)
 }
@@ -61,7 +61,7 @@ function createSettingsStore<Value>(
       if (directory !== undefined) {
         try {
           const stored: unknown = JSON.parse(
-            readFileSync(filename(directory, root.id), 'utf8'),
+            readFileSync(settingsFilePath(directory, root.id), 'utf8'),
           )
           const decoded = parse(stored)
           if (decoded === undefined) {
@@ -69,7 +69,7 @@ function createSettingsStore<Value>(
           }
           value = decoded
         } catch (error) {
-          if (!missing(error)) {
+          if (!isMissingFileError(error)) {
             throw error
           }
         }
@@ -79,7 +79,7 @@ function createSettingsStore<Value>(
     },
     set(root, value) {
       if (directory !== undefined) {
-        const file = filename(directory, root.id)
+        const file = settingsFilePath(directory, root.id)
         const temp = `${file}.${randomUUID()}.tmp`
         mkdirSync(directory, { recursive: true })
         try {
@@ -99,4 +99,4 @@ function createSettingsStore<Value>(
   }
 }
 
-export { createSettingsStore, profileSettingsDirectory }
+export { createSettingsStore, getAutoTeamSettingsDirectory }

@@ -2,7 +2,7 @@ import paths from 'node:path'
 
 import type { FileSystem } from '@deepseek-ai/dsh-fs'
 
-function filePath(args: unknown): string | undefined {
+function getToolFilePath(args: unknown): string | undefined {
   if (args === null || typeof args !== 'object' || !('file_path' in args)) {
     return undefined
   }
@@ -14,7 +14,7 @@ function filePath(args: unknown): string | undefined {
 }
 
 function absoluteFilePath(args: unknown): string | undefined {
-  const path = filePath(args)
+  const path = getToolFilePath(args)
   if (path === undefined || !paths.isAbsolute(path)) {
     return undefined
   }
@@ -27,7 +27,7 @@ function absoluteFilePath(args: unknown): string | undefined {
   return path
 }
 
-async function insideWorktree(
+async function isPathInsideWorktree(
   fs: FileSystem,
   file: string,
   options: { cwd: string; signal: AbortSignal },
@@ -57,7 +57,7 @@ async function insideWorktree(
   )
 }
 
-function instructionPath(
+function getInstructionFilePath(
   cwd: string,
   file: string | undefined,
 ): string | undefined {
@@ -121,8 +121,8 @@ async function resolvesToInstruction(
 
 export {
   absoluteFilePath,
-  filePath,
-  insideWorktree,
-  instructionPath,
+  getToolFilePath,
+  isPathInsideWorktree,
+  getInstructionFilePath,
   resolvesToInstruction,
 }

@@ -61,7 +61,7 @@ function createParallelismBridge(
   sessionId: string,
   isAvailable: () => boolean,
 ): ParallelismBridge {
-  async function call(
+  async function callParallelismEndpoint(
     endpoint: string,
     patch: Update,
     signal: AbortSignal,
@@ -95,11 +95,19 @@ function createParallelismBridge(
   }
   return {
     read: async (signal) => {
-      const reading = await call('parallelism/get', {}, signal)
+      const reading = await callParallelismEndpoint(
+        'parallelism/get',
+        {},
+        signal,
+      )
       return reading
     },
     update: async (patch, signal) => {
-      const reading = await call('parallelism/update', patch, signal)
+      const reading = await callParallelismEndpoint(
+        'parallelism/update',
+        patch,
+        signal,
+      )
       return reading
     },
   }

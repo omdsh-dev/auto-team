@@ -3,10 +3,7 @@ import type { Agent } from '@deepseek-ai/dsh-agent'
 import type { ConnectionRpcResult } from '@deepseek-ai/dsh-client-connection'
 import { createUserMessage } from '@deepseek-ai/dsh-llm/message'
 
-import {
-  createSettingsStore,
-  profileSettingsDirectory,
-} from './parallelism-storage.ts'
+import { createSettingsStore, getAutoTeamSettingsDirectory } from './storage.ts'
 
 declare module '@deepseek-ai/dsh-llm/message' {
   interface MessageSourceMap {
@@ -31,7 +28,7 @@ const defaults: ParallelismSettings = {
   upper: maxParallelism,
 }
 
-function rootOf(ctx: Context, agent: Agent): Agent | undefined {
+function getSubagentRoot(ctx: Context, agent: Agent): Agent | undefined {
   try {
     return ctx.subagents.rootOf(agent)
   } catch {
@@ -40,13 +37,13 @@ function rootOf(ctx: Context, agent: Agent): Agent | undefined {
   }
 }
 
-function runningIn(ctx: Context, root: Agent): number {
+function countRunningSubagents(ctx: Context, root: Agent): number {
   let running = 0
   for (const member of ctx.agents.list()) {
     if (
       member !== root
       && member.status === 'running'
-      && rootOf(ctx, member) === root
+      && getSubagentRoot(ctx, member) === root
     ) {
       running += 1
     }
@@ -54,14 +51,14 @@ function runningIn(ctx: Context, root: Agent): number {
   return running
 }
 
-function leadHint(
+function buildParallelismAdvisory(
   ctx: Context,
   root: Agent,
   settings: ParallelismSettings,
 ): string {
   if (
     !settings.enabled
-    || rootOf(ctx, root) !== root
+    || getSubagentRoot(ctx, root) !== root
     || !ctx.agentTeams.isEnabled(root)
   ) {
     return ''
@@ -70,7 +67,7 @@ function leadHint(
   if (goal?.phase !== 'active' || goal.activation !== 'armed') {
     return ''
   }
-  const running = runningIn(ctx, root)
+  const running = countRunningSubagents(ctx, root)
   if (running < settings.lower) {
     return [
       `Auto Team parallelism: ${running} local subagents are running.`,
@@ -103,7 +100,7 @@ function isBound(value: unknown): value is number {
   )
 }
 
-function settingsPatch(
+function mergeSettingsUpdate(
   payload: Record<string, unknown>,
   current: ParallelismSettings,
 ): ParallelismSettings | undefined {
@@ -125,7 +122,7 @@ function settingsPatch(
   return { enabled, restrictWrites, lower, upper }
 }
 
-function failure(code: string, message: string): ConnectionRpcResult<never> {
+function rpcFailure(code: string, message: string): ConnectionRpcResult<never> {
   return { ok: false, error: { code, message, details: {} } }
 }
 
@@ -142,7 +139,7 @@ const updateFields = new Set([
 
 function registerRoutes(
   ctx: Context,
-  dispatch: (
+  handleParallelismRequest: (
     endpoint: string,
     payload: unknown,
     signal: AbortSignal,
@@ -165,7 +162,11 @@ function registerRoutes(
           ) {
             return new Response('Invalid request', { status: 400 })
           }
-          const result = dispatch(endpoint, body.payload, request.signal)
+          const result = handleParallelismRequest(
+            endpoint,
+            body.payload,
+            request.signal,
+          )
           return Response.json({
             type: 'server-response',
             rpcId: body.rpcId,
@@ -187,7 +188,7 @@ function parseStoredSettings(data: unknown): ParallelismSettings | undefined {
   ) {
     return undefined
   }
-  return settingsPatch(data, defaults)
+  return mergeSettingsUpdate(data, defaults)
 }
 
 const waitTool = 'wait_agent'
@@ -199,8 +200,8 @@ function registerToolAdvisories(
   ctx: Context,
   settingsFor: (agent: Agent) => ParallelismSettings,
 ): void {
-  function injectAdvisory(agent: Agent): boolean {
-    const text = leadHint(ctx, agent, settingsFor(agent))
+  function injectParallelismAdvisory(agent: Agent): boolean {
+    const text = buildParallelismAdvisory(ctx, agent, settingsFor(agent))
     if (text === '') {
       return false
     }
@@ -218,7 +219,7 @@ function registerToolAdvisories(
       return proceed()
     }
     const { agent, signal } = exec
-    if (signal.aborted || rootOf(ctx, agent) !== agent) {
+    if (signal.aborted || getSubagentRoot(ctx, agent) !== agent) {
       return proceed()
     }
     const controller = new AbortController()
@@ -227,7 +228,7 @@ function registerToolAdvisories(
       if (
         !signal.aborted
         && !controller.signal.aborted
-        && injectAdvisory(agent)
+        && injectParallelismAdvisory(agent)
       ) {
         controller.abort()
       }
@@ -235,7 +236,7 @@ function registerToolAdvisories(
     try {
       const result = await proceed()
       if (!result.isError && !signal.aborted && !controller.signal.aborted) {
-        injectAdvisory(agent)
+        injectParallelismAdvisory(agent)
       }
       return result
     } finally {
@@ -255,16 +256,16 @@ function registerToolAdvisories(
       && advisoryTools.has(name)
       && name !== waitTool
     ) {
-      injectAdvisory(agent)
+      injectParallelismAdvisory(agent)
     }
     return decision
   })
 }
 export function installParallelism(ctx: Context): (root: Agent) => boolean {
   const profile: unknown = ctx.get('profileContext')
-  const directory = profileSettingsDirectory(profile)
+  const directory = getAutoTeamSettingsDirectory(profile)
   const settings = createSettingsStore(directory, defaults, parseStoredSettings)
-  function safeSettings(agent: Agent): ParallelismSettings {
+  function getSettingsOrDefaults(agent: Agent): ParallelismSettings {
     try {
       return settings.get(agent)
     } catch {
@@ -272,19 +273,19 @@ export function installParallelism(ctx: Context): (root: Agent) => boolean {
       return defaults
     }
   }
-  registerToolAdvisories(ctx, safeSettings)
+  registerToolAdvisories(ctx, getSettingsOrDefaults)
 
-  const dispatch = (
+  const handleParallelismRequest = (
     endpoint: string,
     payload: unknown,
     signal: AbortSignal,
   ): ConnectionRpcResult<ParallelismSnapshot> => {
     if (signal.aborted) {
-      return failure('gateway/cancelled', 'Parallelism request cancelled.')
+      return rpcFailure('gateway/cancelled', 'Parallelism request cancelled.')
     }
     const update = endpoint === updateEndpoint
     if (!update && endpoint !== getEndpoint) {
-      return failure('gateway/not-found', 'Unknown parallelism operation.')
+      return rpcFailure('gateway/not-found', 'Unknown parallelism operation.')
     }
     let fields = getFields
     if (update) {
@@ -296,7 +297,7 @@ export function installParallelism(ctx: Context): (root: Agent) => boolean {
       || payload.sessionId === ''
       || Object.keys(payload).some((key) => !fields.has(key))
     ) {
-      return failure(
+      return rpcFailure(
         'gateway/bad-request',
         'Expected an explicit session ID and valid parallelism fields.',
       )
@@ -306,21 +307,21 @@ export function installParallelism(ctx: Context): (root: Agent) => boolean {
     const root = ctx.agents
       .list()
       .find((agent) => agent.id === payload.sessionId)
-    if (root === undefined || rootOf(ctx, root) !== root) {
-      return failure(
+    if (root === undefined || getSubagentRoot(ctx, root) !== root) {
+      return rpcFailure(
         'auto-team/session-unavailable',
         'The requested session is not a live local root.',
       )
     }
     try {
       let next = settings.get(root)
-      const running = runningIn(ctx, root)
+      const running = countRunningSubagents(ctx, root)
       if (!update) {
         return { ok: true, value: { ...next, running } }
       }
-      const patch = settingsPatch(payload, next)
+      const patch = mergeSettingsUpdate(payload, next)
       if (patch === undefined) {
-        return failure(
+        return rpcFailure(
           'gateway/bad-request',
           'Expected boolean switches and ordered integer bounds from 0 to 8.',
         )
@@ -336,13 +337,13 @@ export function installParallelism(ctx: Context): (root: Agent) => boolean {
       }
       return { ok: true, value: { ...next, running } }
     } catch {
-      return failure(
+      return rpcFailure(
         'auto-team/settings-storage',
         'Could not read or save session settings.',
       )
     }
   }
 
-  registerRoutes(ctx, dispatch)
-  return (root) => safeSettings(root).restrictWrites
+  registerRoutes(ctx, handleParallelismRequest)
+  return (root) => getSettingsOrDefaults(root).restrictWrites
 }

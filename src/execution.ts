@@ -14,9 +14,9 @@ import type { WorkingDirectoryService } from '@deepseek-ai/dsh-working-directory
 
 import {
   absoluteFilePath,
-  filePath,
-  insideWorktree,
-  instructionPath,
+  getInstructionFilePath,
+  getToolFilePath,
+  isPathInsideWorktree,
   resolvesToInstruction,
 } from './worktree-path.ts'
 
@@ -46,7 +46,7 @@ interface Execution {
   readonly role: 'lead' | 'worker'
 }
 
-function executionOf(
+function getActiveTeamExecution(
   ctx: ExecutionHost,
   agent: Agent | undefined,
 ): Execution | undefined {
@@ -72,7 +72,7 @@ function executionOf(
   }
 }
 
-function worktreeOf(
+function getCurrentOwnedWorktree(
   ctx: ExecutionHost,
   { session }: Agent,
 ): OwnedCheckout | undefined {
@@ -93,8 +93,8 @@ function worktreeOf(
   return undefined
 }
 
-function worktreeGuidance(ctx: ExecutionHost, agent: Agent): string {
-  if (worktreeOf(ctx, agent) !== undefined) {
+function describeWorktreeSetup(ctx: ExecutionHost, agent: Agent): string {
+  if (getCurrentOwnedWorktree(ctx, agent) !== undefined) {
     return 'Use your current owned worktree.'
   }
   if (ctx.tools.get('create_worktree', agent) !== undefined) {
@@ -108,12 +108,12 @@ function worktreeGuidance(ctx: ExecutionHost, agent: Agent): string {
 
 type RestrictWrites = (root: Agent) => boolean
 
-function guidance(
+function buildExecutionGuidance(
   ctx: ExecutionHost,
   agent: Agent | undefined,
   restrictWrites: RestrictWrites,
 ): string {
-  const execution = executionOf(ctx, agent)
+  const execution = getActiveTeamExecution(ctx, agent)
   if (execution === undefined || agent === undefined) {
     return ''
   }
@@ -132,17 +132,17 @@ function guidance(
   }
   return [
     condition,
-    worktreeGuidance(ctx, agent),
+    describeWorktreeSetup(ctx, agent),
     instructionGuidance,
     'Implement and verify only in your own worktree, using absolute file paths; do not bypass write restrictions with shell or other tools. Report the branch, changes, test results, and unresolved issues to the Lead using native team communication.',
   ].join(' ')
 }
 
-function isProtected(name: string): boolean {
+function isWriteOrEditTool(name: string): boolean {
   return name === 'write' || name === 'edit'
 }
 
-function deny(reason: string): ToolExecutionFailure {
+function writeFailure(reason: string): ToolExecutionFailure {
   return {
     isError: true,
     content: [{ type: 'text', text: reason }],
@@ -150,10 +150,7 @@ function deny(reason: string): ToolExecutionFailure {
   }
 }
 
-function currentDirectory(
-  ctx: ExecutionHost,
-  agent: Agent,
-): string | undefined {
+function getSessionCwd(ctx: ExecutionHost, agent: Agent): string | undefined {
   try {
     return ctx.workingDirectory.get(agent.session)
   } catch {
@@ -161,7 +158,7 @@ function currentDirectory(
   }
 }
 
-function writeDenial(
+function getWriteGuardDenial(
   ctx: ExecutionHost,
   {
     name,
@@ -170,37 +167,40 @@ function writeDenial(
   }: Pick<ToolExecution, 'name' | 'agent' | 'arguments'>,
   restrictWrites: RestrictWrites,
 ): string | undefined {
-  if (!isProtected(name) || agent === undefined) {
+  if (!isWriteOrEditTool(name) || agent === undefined) {
     return undefined
   }
-  const cwd = currentDirectory(ctx, agent)
-  if (cwd !== undefined && instructionPath(cwd, filePath(args)) !== undefined) {
+  const cwd = getSessionCwd(ctx, agent)
+  if (
+    cwd !== undefined
+    && getInstructionFilePath(cwd, getToolFilePath(args)) !== undefined
+  ) {
     return undefined // The dispatch listener still verifies the resolved path.
   }
-  const execution = executionOf(ctx, agent)
+  const execution = getActiveTeamExecution(ctx, agent)
   if (execution === undefined || !restrictWrites(execution.root)) {
     return undefined
   }
   if (execution.role === 'lead') {
     return leadDenied
   }
-  if (worktreeOf(ctx, agent) === undefined) {
+  if (getCurrentOwnedWorktree(ctx, agent) === undefined) {
     return worktreeRequired
   }
   return undefined
 }
 
-async function verifiedInstructionDirectory(
+async function verifyInstructionWriteCwd(
   ctx: ExecutionHost,
   { agent, arguments: args }: { agent: Agent; arguments: unknown },
   signal: AbortSignal,
 ): Promise<string | undefined> {
-  const cwd = currentDirectory(ctx, agent)
-  const rawPath = filePath(args)
+  const cwd = getSessionCwd(ctx, agent)
+  const rawPath = getToolFilePath(args)
   if (cwd === undefined || rawPath === undefined) {
     return undefined
   }
-  const candidate = instructionPath(cwd, rawPath)
+  const candidate = getInstructionFilePath(cwd, rawPath)
   if (
     candidate !== undefined
     && (await resolvesToInstruction(
@@ -214,7 +214,7 @@ async function verifiedInstructionDirectory(
   return undefined
 }
 
-function sameExecution(
+function matchesExecutionSnapshot(
   previous: Execution,
   current: Execution | undefined,
 ): boolean {
@@ -225,7 +225,7 @@ function sameExecution(
   )
 }
 
-function sameWorktree(
+function matchesWorktreeSnapshot(
   previous: OwnedCheckout,
   current: OwnedCheckout | undefined,
 ): boolean {
@@ -252,24 +252,24 @@ export function installExecution(
     ctx.systemPrompt.section({
       name: 'auto-team:execution',
       order: ctx.systemPrompt.getSectionOrder('TEAM_POLICY'),
-      text: ({ agent }) => guidance(ctx, agent, restrictWrites),
+      text: ({ agent }) => buildExecutionGuidance(ctx, agent, restrictWrites),
     }),
   )
   ctx.effect(() =>
-    ctx.tools.guard((exec) => writeDenial(ctx, exec, restrictWrites)),
+    ctx.tools.guard((exec) => getWriteGuardDenial(ctx, exec, restrictWrites)),
   )
   ctx.on('tools/execute', async (exec, next): Promise<ToolExecutionResult> => {
     const { agent, name, signal } = exec
-    if (!isProtected(name) || agent === undefined || signal.aborted) {
+    if (!isWriteOrEditTool(name) || agent === undefined || signal.aborted) {
       return next()
     }
-    const execution = executionOf(ctx, agent)
+    const execution = getActiveTeamExecution(ctx, agent)
     if (execution === undefined || !restrictWrites(execution.root)) {
       return next()
     }
     const checkSignal = AbortSignal.any([signal, lifetime.signal])
-    const worktree = worktreeOf(ctx, agent)
-    const instructionCwd = await verifiedInstructionDirectory(
+    const worktree = getCurrentOwnedWorktree(ctx, agent)
+    const instructionCwd = await verifyInstructionWriteCwd(
       ctx,
       { agent, arguments: exec.arguments },
       checkSignal,
@@ -278,27 +278,27 @@ export function installExecution(
       return next()
     }
     if (lifetime.signal.aborted) {
-      return deny(stateChanged)
+      return writeFailure(stateChanged)
     }
     if (instructionCwd !== undefined) {
-      if (currentDirectory(ctx, agent) !== instructionCwd) {
-        return deny(stateChanged)
+      if (getSessionCwd(ctx, agent) !== instructionCwd) {
+        return writeFailure(stateChanged)
       }
       return next()
     }
     if (execution.role === 'lead') {
-      return deny(leadDenied)
+      return writeFailure(leadDenied)
     }
     if (worktree === undefined) {
-      return deny(worktreeRequired)
+      return writeFailure(worktreeRequired)
     }
     const file = absoluteFilePath(exec.arguments)
     if (file === undefined) {
-      return deny(pathDenied)
+      return writeFailure(pathDenied)
     }
     let inside = false
     try {
-      inside = await insideWorktree(ctx.fs, file, {
+      inside = await isPathInsideWorktree(ctx.fs, file, {
         cwd: worktree.path,
         signal: checkSignal,
       })
@@ -309,19 +309,19 @@ export function installExecution(
       return next()
     } // Native dispatch owns the cancellation result; it will not run the body.
     if (lifetime.signal.aborted) {
-      return deny(stateChanged)
+      return writeFailure(stateChanged)
     }
-    const current = executionOf(ctx, agent)
-    const currentTree = worktreeOf(ctx, agent)
+    const current = getActiveTeamExecution(ctx, agent)
+    const currentTree = getCurrentOwnedWorktree(ctx, agent)
     if (
-      !sameExecution(execution, current)
+      !matchesExecutionSnapshot(execution, current)
       || !restrictWrites(execution.root)
-      || !sameWorktree(worktree, currentTree)
+      || !matchesWorktreeSnapshot(worktree, currentTree)
     ) {
-      return deny(stateChanged)
+      return writeFailure(stateChanged)
     }
     if (!inside) {
-      return deny(pathDenied)
+      return writeFailure(pathDenied)
     }
     return next()
   })
