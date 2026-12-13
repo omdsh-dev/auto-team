@@ -78,9 +78,13 @@ function getCurrentOwnedWorktree(
 ): OwnedCheckout | undefined {
   try {
     const cwd = ctx.workingDirectory.get(session)
-    const { worktree = [] } = ctx.sessionProjections.snapshot(session, [
+    const snapshot = ctx.sessionProjections.getProjections(session, [
       'worktree',
-    ]).values
+    ])
+    if ('error' in snapshot) {
+      return undefined
+    }
+    const { worktree = [] } = snapshot.values
     const matches = worktree.filter(
       (entry) => entry.owned && entry.worktree.path === cwd,
     )

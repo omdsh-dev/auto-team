@@ -118,13 +118,15 @@ appropriate. See the [Git version and platform notes](plans/native-execution/res
 ## Manifest and compatibility
 
 The manifest declares `dsh.manifestVersion: 1` and
-`engines.dsh: >=0.2.2-rc.5 <0.3.0`. The range admits candidates; it is not
-proof that every admitted release and provider set supports these seams. Use
-`0.2.2-rc.5` as the acceptance baseline. Its official creation tool is
-`create_worktree`; do not infer later `enter_worktree` or sandbox behavior
-from a similar version label. Require independent evidence to claim other
-releases or platforms are verified. Do not use a version exemption to work
-around missing behavior or to declare compatibility.
+`engines.dsh: >=0.3.0-rc.1 <0.4.0`. Development uses DSH `0.3.0-rc.1` and
+Node `^24.22.3 || >=26.13.1`. Import slot types and augment the locale namespace
+through `@deepseek-ai/dsh-client-ui-slots/client`. The host supplies React 19.
+Use `enter_worktree` with a new name and explicit local base for creation.
+The default `apply_patch` exposure does not change the two-tool write guard.
+Verify runtime behavior separately for each provider and platform.
+
+Auto Team still guards only native `write` and `edit`; DSH `apply_patch` is a
+separate write path and is outside that guard.
 
 The retained manifest description/keywords and script names are identity and
 workflow metadata, not a specification for restoring retired behavior. The

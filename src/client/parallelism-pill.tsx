@@ -2,7 +2,7 @@ import type { SessionSnapshot } from '@deepseek-ai/dsh-api-session-controller/cl
 import type {
   PropsLocale,
   PropsRuntime,
-} from '@deepseek-ai/dsh-client-ui-slots'
+} from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { JSX } from 'react'
 import { useEffect, useId, useRef, useState } from 'react'
 

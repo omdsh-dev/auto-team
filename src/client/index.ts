@@ -10,7 +10,7 @@ import type { LocaleRuntime } from '@deepseek-ai/dsh-client-locale/client'
 import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type { SlotRegistry } from '@deepseek-ai/dsh-client-ui-renderer/client'
 import type {} from '@deepseek-ai/dsh-client-ui-session/client'
-import type { SessionStandardProps } from '@deepseek-ai/dsh-client-ui-slots'
+import type { SessionStandardProps } from '@deepseek-ai/dsh-client-ui-slots/client'
 
 /* oxlint-enable import/no-empty-named-blocks, unicorn/require-module-specifiers */
 import type { ParallelismKey } from './locales.ts'
@@ -18,7 +18,7 @@ import { LOCALE, en, zh } from './locales.ts'
 import { ParallelismPill } from './parallelism-pill.tsx'
 import { createParallelismBridge } from './parallelism.ts'
 
-declare module '@deepseek-ai/dsh-client-ui-slots' {
+declare module '@deepseek-ai/dsh-client-ui-slots/client' {
   interface LocaleNamespaceMap {
     'auto-team.parallelism': ParallelismKey
   }

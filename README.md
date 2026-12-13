@@ -14,12 +14,10 @@ and the goal lifecycle. Auto Team adds a Web composer-dock control, but no separ
   subagents and goals. Compose DSH's official Git worktree provider and worktree
   tool before Auto Team; installing Auto Team does not enable them. Use one
   official composition, not duplicate worktree rows.
-- The manifest declares DSH `>=0.2.2-rc.5 <0.3.0`. **The acceptance baseline
-  is `0.2.2-rc.5`**, not every release admitted by that range. The worktree
-  tool names and sandbox behavior below are based on the
-  [version comparison](docs/plans/native-execution/research-git.md). This guide
-  does not certify any release/platform combination as runtime-tested.
-- To build a local tarball, use Node.js `>=24.9.0` and pnpm `11.28.5`:
+- This build targets DSH `0.3.0-rc.1` and declares `>=0.3.0-rc.1 <0.4.0`.
+  DSH 0.2.x users should keep their previous compatible build. The earlier
+  [runtime checks](docs/plans/native-execution/verification.md) covered the old baseline.
+- To build a local tarball, use Node.js `^24.22.3 || >=26.13.1` and pnpm `11.28.5`:
 
   ```sh
   pnpm install --frozen-lockfile
@@ -60,10 +58,8 @@ install to a live profile or imply that a new version is available on npm.
    of implementing directly while the policy applies. No split is required if
    the work cannot be delegated independently.
 3. **Execution agent:** In your own local session, create a worktree using
-   DSH's official tool. On `0.2.2-rc.5` use `create_worktree` with a unique
-   `name` and an agreed local `from` commit. Later hosts that offer
-   `enter_worktree` need the **creation** path (pass a new name and an explicit
-   local `from`); entering someone else's checkout does not qualify. Verify
+   DSH's official tool. Use `enter_worktree` with a unique new `name` and an explicit
+   local `from` commit. Simply entering someone else's checkout does not qualify. Verify
    the effective working directory and branch before editing. A worktree starts
    at the selected commit, so uncommitted changes in the main checkout are not
    copied. Use absolute `file_path` values for native `write` and `edit`.
@@ -127,11 +123,11 @@ DSH behavior.
 **This is not a security sandbox.** The promise covers only the native
 `write` and `edit` execution paths checked by the plugin. It does not extend
 to shells, terminals, arbitrary `run_code` or `pwsh` operations, other write
-tools, Git metadata, or paths changed concurrently after validation. Do not
-switch tools to bypass a rejection. On `0.2.2-rc.5`, changing the session's
-current directory does not narrow the host's original `workspace-write`
-root. On Windows, file-tool checks do not imply process or Git permission to
-write shared worktree metadata. If you require hard isolation across all
+tools, `apply_patch`, Git metadata, or paths changed concurrently after
+validation. Do not switch tools to bypass a rejection. DSH enables `apply_patch`
+by default when `edit` is enabled unless configured otherwise. On Windows,
+file-tool checks do not imply process or Git permission to write shared worktree
+metadata. If you require hard isolation across all
 entry points, use independently enforced writable roots and a verified host
 sandbox.
 
