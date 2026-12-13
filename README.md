@@ -93,6 +93,12 @@ and after a successful wait. Advice enters the next model context through the
 DSH context injector, not the tool result. It does not disclose the bounds or
 automatically delegate, stop an agent, or delete Git resources.
 
+With the same switches and goal active, if the Lead is about to finish a turn
+with no pending input while local subagents are still running, Auto Team sends
+one steering message per turn at most, even within the configured range. It asks
+the Lead to continue independent work or wait for reports and review them. This
+check leaves an ongoing wait alone and does not restart an idle session.
+
 ## What the write checks cover
 
 In the same pop-up, **Enable write restrictions** appears below the parallelism

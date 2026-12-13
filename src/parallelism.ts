@@ -3,6 +3,11 @@ import type { Agent } from '@deepseek-ai/dsh-agent'
 import type { ConnectionRpcResult } from '@deepseek-ai/dsh-client-connection'
 import { createUserMessage } from '@deepseek-ai/dsh-llm/message'
 
+import {
+  countRunningSubagents,
+  createTurnStopReminder,
+  getSubagentRoot,
+} from './parallelism-lifecycle.ts'
 import { createSettingsStore, getAutoTeamSettingsDirectory } from './storage.ts'
 
 declare module '@deepseek-ai/dsh-llm/message' {
@@ -28,27 +33,20 @@ const defaults: ParallelismSettings = {
   upper: maxParallelism,
 }
 
-function getSubagentRoot(ctx: Context, agent: Agent): Agent | undefined {
-  try {
-    return ctx.subagents.rootOf(agent)
-  } catch {
-    // A detached or stale Agent cannot select a root or count toward its activity.
-    return undefined
+function shouldAdviseLead(
+  ctx: Context,
+  root: Agent,
+  settings: ParallelismSettings,
+): boolean {
+  if (
+    !settings.enabled
+    || getSubagentRoot(ctx, root) !== root
+    || !ctx.agentTeams.isEnabled(root)
+  ) {
+    return false
   }
-}
-
-function countRunningSubagents(ctx: Context, root: Agent): number {
-  let running = 0
-  for (const member of ctx.agents.list()) {
-    if (
-      member !== root
-      && member.status === 'running'
-      && getSubagentRoot(ctx, member) === root
-    ) {
-      running += 1
-    }
-  }
-  return running
+  const goal = ctx.goals.get(root)
+  return goal?.phase === 'active' && goal.activation === 'armed'
 }
 
 function buildParallelismAdvisory(
@@ -56,15 +54,7 @@ function buildParallelismAdvisory(
   root: Agent,
   settings: ParallelismSettings,
 ): string {
-  if (
-    !settings.enabled
-    || getSubagentRoot(ctx, root) !== root
-    || !ctx.agentTeams.isEnabled(root)
-  ) {
-    return ''
-  }
-  const goal = ctx.goals.get(root)
-  if (goal?.phase !== 'active' || goal.activation !== 'armed') {
+  if (!shouldAdviseLead(ctx, root, settings)) {
     return ''
   }
   const running = countRunningSubagents(ctx, root)
@@ -196,10 +186,19 @@ const advisoryTools = new Set([waitTool, 'read', 'write', 'edit'])
 
 const waitCheckIntervalMs = 100
 
-function registerToolAdvisories(
+function registerParallelismAdvisories(
   ctx: Context,
   settingsFor: (agent: Agent) => ParallelismSettings,
 ): void {
+  ctx.on(
+    'agent/turn-stopping',
+    createTurnStopReminder<Agent>(
+      (agent) =>
+        shouldAdviseLead(ctx, agent, settingsFor(agent))
+        && countRunningSubagents(ctx, agent) > 0,
+    ),
+  )
+
   function injectParallelismAdvisory(agent: Agent): boolean {
     const text = buildParallelismAdvisory(ctx, agent, settingsFor(agent))
     if (text === '') {
@@ -273,7 +272,7 @@ export function installParallelism(ctx: Context): (root: Agent) => boolean {
       return defaults
     }
   }
-  registerToolAdvisories(ctx, getSettingsOrDefaults)
+  registerParallelismAdvisories(ctx, getSettingsOrDefaults)
 
   const handleParallelismRequest = (
     endpoint: string,

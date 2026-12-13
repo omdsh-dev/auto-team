@@ -168,6 +168,12 @@ bounds exist and never replaces native tool output. The same root settings hold 
 default. Previously saved preferences are preserved. It gates the native tool guard and dispatch checks and removes the
 corresponding mandatory prompt text when off; it never changes DSH permissions.
 
+At `agent/turn-stopping`, the same advisory, Team and active/armed goal gates
+apply independently of the bounds. With a running local descendant, an empty
+next-step and next-turn inbox and no cancellation, the Lead receives `steer`
+once per turn at most. The host rechecks the inbox before closing the turn. This
+hook never schedules follow-ups or changes goal state.
+
 ## Display metadata and icon
 
 The package exposes `./locale/en.json`, `./locale/zh.json` and `./icon`.
